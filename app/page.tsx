@@ -24,6 +24,7 @@ import {
   clearActiveSession,
 } from "@/lib/storage"
 import type {
+  ActiveGameSession,
   ActiveTurnSnapshot,
   GameConfig,
   GameResultsSnapshot,
@@ -39,6 +40,7 @@ export default function Home() {
   const [gameConfig, setGameConfig] = useState<GameConfig | null>(null)
   const [gameResults, setGameResults] = useState<GameResultsSnapshot | null>(null)
   const [activeTurn, setActiveTurn] = useState<ActiveTurnSnapshot | null>(null)
+  const [resumableSession, setResumableSession] = useState<ActiveGameSession | null>(null)
   const [globalCompletedMovieTitles, setGlobalCompletedMovieTitles] = useState<Set<string>>(new Set())
   const [sessionPlayers, setSessionPlayers] = useState<Player[]>([])
   const [currentTeam, setCurrentTeam] = useState<"A" | "B">("A")
@@ -51,27 +53,22 @@ export default function Home() {
     setGlobalCompletedMovieTitles(new Set(completed))
 
     const saved = getActiveSession()
-    if (saved) {
-      setGameConfig(saved.gameConfig)
-      setPlayerName(saved.playerName)
-      setSessionPlayers(saved.sessionPlayers)
-      setCurrentTeam(saved.currentTeam)
-      setGameResults(saved.gameResults)
-      setActiveTurn(saved.activeTurn)
-      restoredTurnRef.current = saved.activeTurn
-      setScreen(saved.screen)
+    if (saved && (saved.sessionPlayers.length > 0 || saved.screen === "playing" || saved.screen === "results")) {
+      setResumableSession(saved)
     }
 
     setIsHydrated(true)
   }, [])
 
-  // Persist active session state so an accidental mobile refresh never wipes scores or an active turn.
+  // Persist active session once gameplay has started (or scores exist) so refreshes offer 1-tap Resume on Setup.
   useEffect(() => {
     if (!isHydrated) return
-    if (screen === "setup" || !gameConfig) {
-      clearActiveSession()
-      return
-    }
+    if (screen === "setup" || !gameConfig) return
+
+    const hasMeaningfulProgress =
+      sessionPlayers.length > 0 || screen === "results" || (screen === "playing" && activeTurn !== null)
+    if (!hasMeaningfulProgress) return
+
     const persistScreen = screen === "playing" && !activeTurn ? "playerEntry" : screen
     saveActiveSession({
       screen: persistScreen,
@@ -85,11 +82,34 @@ export default function Home() {
   }, [isHydrated, screen, gameConfig, playerName, sessionPlayers, currentTeam, gameResults, activeTurn])
 
   const handleStartGame = (config: GameConfig) => {
+    clearActiveSession()
+    setResumableSession(null)
     setGameConfig(config)
+    setSessionPlayers([])
+    setPlayerName("")
+    setGameResults(null)
     setCurrentTeam("A")
     setActiveTurn(null)
     restoredTurnRef.current = null
     setScreen("playerEntry")
+  }
+
+  const handleResumeSession = () => {
+    if (!resumableSession) return
+    setGameConfig(resumableSession.gameConfig)
+    setPlayerName(resumableSession.playerName)
+    setSessionPlayers(resumableSession.sessionPlayers)
+    setCurrentTeam(resumableSession.currentTeam)
+    setGameResults(resumableSession.gameResults)
+    setActiveTurn(resumableSession.activeTurn)
+    restoredTurnRef.current = resumableSession.activeTurn
+    setScreen(resumableSession.screen)
+    setResumableSession(null)
+  }
+
+  const handleDiscardSession = () => {
+    clearActiveSession()
+    setResumableSession(null)
   }
 
   const handlePlayerNameSubmit = (name: string) => {
@@ -189,6 +209,7 @@ export default function Home() {
   const resetToSetup = () => {
     setIsNewGameDialogOpen(false)
     clearActiveSession()
+    setResumableSession(null)
     setSessionPlayers([])
     setPlayerName("")
     setGameConfig(null)
@@ -213,6 +234,9 @@ export default function Home() {
         <GameSetup
           onStartGame={handleStartGame}
           onHistoryCleared={() => setGlobalCompletedMovieTitles(new Set())}
+          resumableSession={resumableSession}
+          onResumeSession={handleResumeSession}
+          onDiscardSession={handleDiscardSession}
         />
       )}
       {screen === "playerEntry" && gameConfig && (
