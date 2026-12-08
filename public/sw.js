@@ -6,7 +6,8 @@
 
 const CACHE_VERSION = "v1"
 const PAGES_CACHE = `charades-pages-${CACHE_VERSION}`
-const STATIC_CACHE = `charades-static-${CACHE_VERSION}`
+// Unversioned because /_next/static/* files are content-hashed; keeps open tabs' lazy chunks intact across CACHE_VERSION bumps.
+const STATIC_CACHE = "charades-static"
 const ASSETS_CACHE = `charades-assets-${CACHE_VERSION}`
 const ACTIVE_CACHES = new Set([PAGES_CACHE, STATIC_CACHE, ASSETS_CACHE])
 const MAX_STATIC_ENTRIES = 80
@@ -77,20 +78,34 @@ self.addEventListener("message", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(STATIC_CACHE)
-      const uniqueUrls = [...new Set(data.urls)].filter((rawUrl) => {
-        try {
-          const parsed = new URL(rawUrl, self.location.origin)
-          return parsed.origin === self.location.origin && parsed.pathname.startsWith("/_next/static/")
-        } catch {
-          return false
-        }
-      })
+      const uniqueUrls = [
+        ...new Set(
+          data.urls
+            .map((rawUrl) => {
+              try {
+                const parsed = new URL(rawUrl, self.location.origin)
+                if (parsed.origin === self.location.origin && parsed.pathname.startsWith("/_next/static/")) {
+                  return parsed.href
+                }
+              } catch {
+                // Ignore malformed URLs
+              }
+              return null
+            })
+            .filter(Boolean),
+        ),
+      ]
 
       await Promise.all(
         uniqueUrls.map(async (url) => {
           try {
             const existing = await cache.match(url)
-            if (existing) return
+            if (existing) {
+              // Refresh insertion order so active chunks move to the newest end before trimCache runs.
+              await cache.delete(url)
+              await cache.put(url, existing)
+              return
+            }
             const res = await fetch(url)
             if (res.ok && res.status === 200) {
               await cache.put(url, res)
@@ -116,14 +131,33 @@ async function trimCache(cacheName, maxEntries) {
 
 // Serve a proper 206 Partial Content slice from a cached 200 response for Safari/iOS offline audio playback.
 async function buildRangeResponse(cachedResponse, rangeHeader) {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim())
+  if (!match || (!match[1] && !match[2])) {
+    return cachedResponse
+  }
+
   const buffer = await cachedResponse.arrayBuffer()
   const totalLength = buffer.byteLength
-  const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader)
-  if (!match) return cachedResponse
 
-  const start = match[1] ? Number.parseInt(match[1], 10) : 0
-  const end = match[2] ? Math.min(Number.parseInt(match[2], 10), totalLength - 1) : totalLength - 1
-  if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= totalLength) {
+  let start
+  let end
+  if (!match[1] && match[2]) {
+    // Suffix byte range: bytes=-N
+    const suffixLen = Number.parseInt(match[2], 10)
+    if (Number.isNaN(suffixLen) || suffixLen <= 0 || totalLength === 0) {
+      return new Response(null, {
+        status: 416,
+        headers: { "Content-Range": `bytes */${totalLength}` },
+      })
+    }
+    start = Math.max(0, totalLength - suffixLen)
+    end = totalLength - 1
+  } else {
+    start = Number.parseInt(match[1], 10)
+    end = match[2] ? Math.min(Number.parseInt(match[2], 10), totalLength - 1) : totalLength - 1
+  }
+
+  if (totalLength === 0 || Number.isNaN(start) || Number.isNaN(end) || start < 0 || start > end || start >= totalLength) {
     return new Response(null, {
       status: 416,
       headers: { "Content-Range": `bytes */${totalLength}` },
@@ -143,36 +177,58 @@ async function buildRangeResponse(cachedResponse, rangeHeader) {
   })
 }
 
-async function handleNavigation(request) {
+async function handleNavigation(event, request) {
   const cache = await caches.open(PAGES_CACHE)
+  const url = new URL(request.url)
+  const cacheKey = url.pathname || "/"
+  const matchOptions = { ignoreSearch: true, ignoreVary: true }
+
+  const matchCachedPage = async () => {
+    const exact = await cache.match(cacheKey, matchOptions)
+    if (exact) return exact
+    if (cacheKey !== "/") {
+      return cache.match("/", matchOptions)
+    }
+    return undefined
+  }
+
   try {
     const networkResponse = await fetch(request)
     if (networkResponse.ok && networkResponse.status === 200) {
-      cache.put(request, networkResponse.clone()).catch(() => {})
-      if (new URL(request.url).pathname === "/") {
-        cache.put("/", networkResponse.clone()).catch(() => {})
-      }
+      event.waitUntil(cache.put(cacheKey, networkResponse.clone()).catch(() => {}))
       return networkResponse
     }
-    // Fall back to cached page on 5xx / proxy gateway errors too.
-    const fallback = (await cache.match(request)) || (await cache.match("/"))
+    if (networkResponse.type === "opaqueredirect" || networkResponse.status < 500) {
+      return networkResponse
+    }
+    // Fall back to cached page only on 5xx / proxy gateway errors.
+    const fallback = await matchCachedPage()
     if (fallback) return fallback
     return networkResponse
   } catch {
-    return (await cache.match(request)) || (await cache.match("/")) || Response.error()
+    return (await matchCachedPage()) || Response.error()
   }
 }
 
-async function handleImmutableStatic(request) {
+async function handleImmutableStatic(event, request) {
   const cache = await caches.open(STATIC_CACHE)
   const cached = await cache.match(request)
   if (cached) return cached
 
-  const networkResponse = await fetch(request)
-  if (networkResponse.ok && networkResponse.status === 200) {
-    cache.put(request, networkResponse.clone()).then(() => trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES)).catch(() => {})
+  try {
+    const networkResponse = await fetch(request)
+    if (networkResponse.ok && networkResponse.status === 200) {
+      event.waitUntil(
+        cache
+          .put(request, networkResponse.clone())
+          .then(() => trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES))
+          .catch(() => {}),
+      )
+    }
+    return networkResponse
+  } catch {
+    return Response.error()
   }
-  return networkResponse
 }
 
 async function handleRangeRequest(request) {
@@ -188,23 +244,24 @@ async function handleRangeRequest(request) {
   return buildRangeResponse(cached, request.headers.get("range") || "")
 }
 
-async function handleAsset(request) {
+async function handleAsset(event, request) {
   const cache = await caches.open(ASSETS_CACHE)
   const cached = await cache.match(request)
 
-  const networkPromise = fetch(request)
-    .then((networkResponse) => {
+  const updateCache = fetch(request)
+    .then(async (networkResponse) => {
       if (networkResponse.ok && networkResponse.status === 200) {
-        cache.put(request, networkResponse.clone()).catch(() => {})
+        await cache.put(request, networkResponse.clone()).catch(() => {})
       }
       return networkResponse
     })
     .catch(() => null)
 
   if (cached) {
+    event.waitUntil(updateCache)
     return cached
   }
-  return (await networkPromise) || Response.error()
+  return (await updateCache) || Response.error()
 }
 
 self.addEventListener("fetch", (event) => {
@@ -216,12 +273,12 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js" || url.pathname.startsWith("/_vercel/")) return
 
   if (request.mode === "navigate") {
-    event.respondWith(handleNavigation(request))
+    event.respondWith(handleNavigation(event, request))
     return
   }
 
   if (url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(handleImmutableStatic(request))
+    event.respondWith(handleImmutableStatic(event, request).catch(() => Response.error()))
     return
   }
 
@@ -231,6 +288,6 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (/\.(?:mp3|png|svg|ico|webp|jpg|jpeg|json)$/i.test(url.pathname)) {
-    event.respondWith(handleAsset(request))
+    event.respondWith(handleAsset(event, request))
   }
 })
