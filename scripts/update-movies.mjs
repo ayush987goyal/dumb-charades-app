@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Discovers recent popular movies from Wikipedia box-office tables and (optionally) TMDb,
- * filters them for Dumb Charades actability & recognition (optionally via GitHub Models or Gemini),
+ * filters them for Dumb Charades actability & recognition (optionally via Gemini API),
  * deduplicates against data/movies/*.json and data/movies/rejected.json, and writes a PR summary.
  *
  * Usage:
@@ -20,8 +20,7 @@
  *   TMDB_READ_ACCESS_TOKEN      TMDb v4 Bearer token (enables TMDb discovery across all 4 categories)
  *   TMDB_API_KEY                TMDb v3 API key (alternative to TMDB_READ_ACCESS_TOKEN)
  *   GEMINI_API_KEY              Google Gemini API key for AI actability filtering
- *   GITHUB_TOKEN                GitHub token with `models: read` for GitHub Models AI filtering
- *   AI_MODEL                    Override AI model name (default: openai/gpt-4.1-mini for GitHub Models)
+ *   AI_MODEL                    Override primary Gemini model ID (default fallback: gemini-3.8-flash -> gemini-3.5-flash-lite -> gemini-2.5-flash)
  */
 
 import { readFileSync, writeFileSync } from "node:fs"
@@ -421,63 +420,71 @@ function parseJsonFromLlm(rawText) {
   return JSON.parse(jsonText)
 }
 
-async function curateWithAi(candidates, maxPerCategory) {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim()
-  const githubToken = process.env.GITHUB_TOKEN?.trim()
-  if (!geminiKey && !githubToken) {
-    return { mode: "heuristic (no GEMINI_API_KEY or GITHUB_TOKEN)", kept: null }
-  }
+const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504])
 
-  const prompt = buildCurationPrompt(candidates, maxPerCategory)
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
-  // Prefer Gemini if explicitly configured; otherwise use GitHub Models (free in GitHub Actions with models: read).
-  if (geminiKey) {
-    const model = process.env.AI_MODEL?.trim() || "gemini-2.5-flash"
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
+async function callGeminiModel(model, geminiKey, prompt) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
+  const maxAttempts = 2
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "User-Agent": USER_AGENT },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+        generationConfig: { responseMimeType: "application/json" },
       }),
       signal: AbortSignal.timeout(60_000),
     })
-    if (!res.ok) {
-      throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`)
+
+    if (res.ok) {
+      const data = await res.json()
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ""
+      const parsed = parseJsonFromLlm(text)
+      return parsed?.decisions ?? []
     }
-    const data = await res.json()
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ""
-    const parsed = parseJsonFromLlm(text)
-    return { mode: `Gemini (${model})`, kept: parsed?.decisions ?? [] }
+
+    const bodyText = await res.text()
+    const errorMsg = `Gemini (${model}) HTTP ${res.status}: ${bodyText}`
+    if (RETRYABLE_HTTP_STATUSES.has(res.status) && attempt < maxAttempts) {
+      const backoffMs = 2500 * attempt
+      console.warn(`[ai] ${model} returned HTTP ${res.status}; retrying in ${backoffMs}ms...`)
+      await sleep(backoffMs)
+      continue
+    }
+    throw new Error(errorMsg)
+  }
+}
+
+async function curateWithAi(candidates, maxPerCategory) {
+  const geminiKey = process.env.GEMINI_API_KEY?.trim()
+  if (!geminiKey) {
+    return { mode: "heuristic (no GEMINI_API_KEY)", kept: null }
   }
 
-  const model = process.env.AI_MODEL?.trim() || "openai/gpt-4.1-mini"
-  const res = await fetch("https://models.github.ai/inference/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${githubToken}`,
-      "User-Agent": USER_AGENT,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "You return strictly valid JSON with no extra commentary." },
-        { role: "user", content: prompt },
-      ],
-    }),
-    signal: AbortSignal.timeout(60_000),
-  })
-  if (!res.ok) {
-    throw new Error(`GitHub Models HTTP ${res.status}: ${await res.text()}`)
+  const prompt = buildCurationPrompt(candidates, maxPerCategory)
+  const configuredModel = process.env.AI_MODEL?.trim()
+  const modelsToTry = configuredModel
+    ? [...new Set([configuredModel, ...DEFAULT_GEMINI_MODELS])]
+    : DEFAULT_GEMINI_MODELS
+
+  let lastError = null
+  for (const model of modelsToTry) {
+    try {
+      const decisions = await callGeminiModel(model, geminiKey, prompt)
+      return { mode: `Gemini (${model})`, kept: decisions }
+    } catch (err) {
+      lastError = err
+      console.warn(`[ai] ${err.message}`)
+    }
   }
-  const data = await res.json()
-  const text = data?.choices?.[0]?.message?.content ?? ""
-  const parsed = parseJsonFromLlm(text)
-  return { mode: `GitHub Models (${model})`, kept: parsed?.decisions ?? [] }
+
+  throw lastError ?? new Error("All Gemini models failed")
 }
 
 // --- Final Selection & Writing ---
