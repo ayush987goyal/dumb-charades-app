@@ -13,8 +13,16 @@ export function saveCompletedMovies(movieTitles: string[]): void {
 }
 
 export function addCompletedMovies(movieTitles: string[]): void {
+  if (movieTitles.length === 0) return
   const existing = getCompletedMovies()
   const updated = [...new Set([...existing, ...movieTitles])]
+  saveCompletedMovies(updated)
+}
+
+export function removeCompletedMovies(movieTitles: string[]): void {
+  if (movieTitles.length === 0) return
+  const toRemove = new Set(movieTitles)
+  const updated = getCompletedMovies().filter((title) => !toRemove.has(title))
   saveCompletedMovies(updated)
 }
 

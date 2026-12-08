@@ -1,17 +1,21 @@
 "use client"
 
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Trophy, SkipForward, Film, RotateCcw, UserPlus } from "lucide-react"
-import type { Player } from "@/lib/types"
+import { Trophy, SkipForward, Film, RotateCcw, UserPlus, ChevronDown, ChevronUp, Check, Clock } from "lucide-react"
+import type { Player, RoundMovieEntry } from "@/lib/types"
+import { triggerHaptic } from "@/lib/haptics"
 
 interface GameResultsProps {
   playerName: string
   score: number
   skipped: number
   total: number
+  roundMovies: RoundMovieEntry[]
   allPlayers: Player[]
   gameMode: "individual" | "team"
+  onToggleMovie: (index: number) => void
   onNextPlayer: () => void
   onNewGame: () => void
 }
@@ -21,11 +25,14 @@ export function GameResults({
   score,
   skipped,
   total,
+  roundMovies,
   allPlayers,
   gameMode,
+  onToggleMovie,
   onNextPlayer,
   onNewGame,
 }: GameResultsProps) {
+  const [isRecapOpen, setIsRecapOpen] = useState(false)
   const accuracy = total > 0 ? Math.round((score / total) * 100) : 0
 
   const getMessage = () => {
@@ -82,6 +89,74 @@ export function GameResults({
             <p className="text-sm text-muted-foreground mb-2">Accuracy</p>
             <p className="text-4xl md:text-5xl font-bold text-primary">{accuracy}%</p>
           </div>
+
+          {/* Collapsible Round Movie Recap (collapsed by default) */}
+          {roundMovies.length > 0 && (
+            <div className="bg-card rounded-xl border overflow-hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic("light")
+                  setIsRecapOpen((prev) => !prev)
+                }}
+                aria-expanded={isRecapOpen}
+                className="w-full flex items-center justify-between gap-2 p-4 hover:bg-accent/15 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <Film className="h-4 w-4 text-primary flex-shrink-0" />
+                  <span className="font-semibold text-sm md:text-base">
+                    Review This Round&apos;s Movies ({roundMovies.length})
+                  </span>
+                </div>
+                {isRecapOpen ? (
+                  <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                )}
+              </button>
+
+              {isRecapOpen && (
+                <div className="px-4 pb-4 space-y-2 border-t pt-3">
+                  <p className="text-xs text-muted-foreground">
+                    Tap any movie to fix a buzzer call between Got It and Skipped.
+                  </p>
+                  <div className="space-y-2">
+                    {roundMovies.map((entry, idx) => (
+                      <button
+                        key={`${entry.movie}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic("light")
+                          onToggleMovie(idx)
+                        }}
+                        className="w-full flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/40 hover:bg-muted/70 transition-colors text-left cursor-pointer"
+                      >
+                        <span className="font-medium text-sm md:text-base break-words min-w-0">
+                          {entry.movie}
+                        </span>
+                        {entry.result === "got" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-secondary/20 text-secondary px-2.5 py-1 text-xs font-semibold flex-shrink-0">
+                            <Check className="h-3.5 w-3.5" />
+                            Got It
+                          </span>
+                        ) : entry.result === "skip" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-muted text-muted-foreground px-2.5 py-1 text-xs font-semibold flex-shrink-0">
+                            <SkipForward className="h-3.5 w-3.5" />
+                            Skipped
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 text-primary px-2.5 py-1 text-xs font-semibold flex-shrink-0">
+                            <Clock className="h-3.5 w-3.5" />
+                            Time&apos;s Up
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Team Leaderboard for team mode */}
           {gameMode === "team" && teamScores && allPlayers.length > 0 && (

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { SkipForward, Check, Trophy, Undo2 } from "lucide-react"
-import type { GameConfig } from "@/lib/types"
+import type { GameConfig, RoundMovieEntry } from "@/lib/types"
 import { getMoviesByCategories, getRandomMovie } from "@/lib/movies"
 import { triggerHaptic, requestScreenWakeLock } from "@/lib/haptics"
 import { countWords } from "@/lib/word-count"
@@ -13,7 +13,13 @@ import useSound from "use-sound"
 
 interface GamePlayProps {
   config: GameConfig
-  onGameEnd: (score: number, skipped: number, total: number, completedMovieTitles: Set<string>) => void
+  onGameEnd: (
+    score: number,
+    skipped: number,
+    total: number,
+    completedMovieTitles: Set<string>,
+    roundMovies: RoundMovieEntry[],
+  ) => void
   globalCompletedMovieTitles: Set<string>
 }
 
@@ -35,18 +41,44 @@ export function GamePlay({ config, onGameEnd, globalCompletedMovieTitles }: Game
   const [timeRemaining, setTimeRemaining] = useState(config.timePerRound)
   const [isActive, setIsActive] = useState(true)
   const [actions, setActions] = useState<TurnAction[]>([])
+  const endTimeRef = useRef<number>(Date.now() + config.timePerRound * 1000)
+  const lastWarningSecondRef = useRef<number | null>(null)
   const warningPlayedRef = useRef(false)
   const finalPlayedRef = useRef(false)
 
   const [playWarning] = useSound("/warning.mp3")
   const [playFinish] = useSound("/finish.mp3")
+  const playWarningRef = useRef(playWarning)
+  playWarningRef.current = playWarning
 
+  // Acquire Screen Wake Lock and re-acquire it if the tab returns from background.
   useEffect(() => {
     let wakeLock: WakeLockSentinel | null = null
-    requestScreenWakeLock().then((sentinel) => {
-      wakeLock = sentinel
-    })
+    let disposed = false
+
+    const acquire = () => {
+      if (disposed || document.visibilityState !== "visible") return
+      requestScreenWakeLock().then((sentinel) => {
+        if (disposed) {
+          sentinel?.release().catch(() => {})
+          return
+        }
+        wakeLock = sentinel
+      })
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        acquire()
+      }
+    }
+
+    acquire()
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+
     return () => {
+      disposed = true
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
       wakeLock?.release().catch(() => {})
     }
   }, [])
@@ -62,30 +94,42 @@ export function GamePlay({ config, onGameEnd, globalCompletedMovieTitles }: Game
     }
   }, [config.categories, globalCompletedMovieTitles])
 
+  // Wall-clock countdown so timer stays accurate across sleeps/backgrounding without recreating intervals every second.
   useEffect(() => {
-    if (!isActive || timeRemaining <= 0) return
+    if (!isActive) return
 
-    if (timeRemaining <= 10) {
-      triggerHaptic("warning")
-    }
+    const syncRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000))
+      setTimeRemaining(remaining)
 
-    if (timeRemaining === 10 && !warningPlayedRef.current) {
-      playWarning()
-      warningPlayedRef.current = true
-    }
-
-    const interval = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          setIsActive(false)
-          return 0
+      if (remaining > 0 && remaining <= 10 && lastWarningSecondRef.current !== remaining) {
+        lastWarningSecondRef.current = remaining
+        triggerHaptic("warning")
+        if (remaining === 10 && !warningPlayedRef.current) {
+          playWarningRef.current()
+          warningPlayedRef.current = true
         }
-        return prev - 1
-      })
-    }, 1000)
+      }
 
-    return () => clearInterval(interval)
-  }, [isActive, timeRemaining, playWarning])
+      if (remaining <= 0) {
+        setIsActive(false)
+      }
+    }
+
+    syncRemaining()
+    const interval = setInterval(syncRemaining, 200)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncRemaining()
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+    }
+  }, [isActive])
 
   useEffect(() => {
     if (!isActive && timeRemaining === 0 && !finalPlayedRef.current) {
@@ -93,11 +137,16 @@ export function GamePlay({ config, onGameEnd, globalCompletedMovieTitles }: Game
       triggerHaptic("finish")
       playFinish()
 
+      const roundMovies: RoundMovieEntry[] = actions.map(({ movie, result }) => ({ movie, result }))
+      if (currentMovie) {
+        roundMovies.push({ movie: currentMovie, result: "timeout", originallyTimeout: true })
+      }
+
       setTimeout(() => {
-        onGameEnd(score, skipped, score + skipped, completedMovieTitles)
+        onGameEnd(score, skipped, score + skipped, completedMovieTitles, roundMovies)
       }, 600)
     }
-  }, [isActive, timeRemaining, score, skipped, completedMovieTitles, onGameEnd, playFinish])
+  }, [isActive, timeRemaining, score, skipped, completedMovieTitles, actions, currentMovie, onGameEnd, playFinish])
 
   const getNextMovie = useCallback((): string => {
     const excludedTitles = new Set([...globalCompletedMovieTitles, ...shownInThisTurn])
@@ -119,7 +168,10 @@ export function GamePlay({ config, onGameEnd, globalCompletedMovieTitles }: Game
     (result: TurnAction["result"]) => {
       if (!currentMovie) return
       const movie = currentMovie
-      setCompletedMovieTitles((prev) => new Set([...prev, movie]))
+      // Only guessed movies go into permanent history; skipped movies stay out of this turn via shownInThisTurn.
+      if (result === "got") {
+        setCompletedMovieTitles((prev) => new Set([...prev, movie]))
+      }
       const replacedBy = getNextMovie()
       setActions((prev) => [...prev, { movie, result, replacedBy }])
     },
@@ -145,14 +197,14 @@ export function GamePlay({ config, onGameEnd, globalCompletedMovieTitles }: Game
     setActions((prev) => prev.slice(0, -1))
     if (last.result === "got") {
       setScore((prev) => Math.max(0, prev - 1))
+      setCompletedMovieTitles((prev) => {
+        const next = new Set(prev)
+        next.delete(last.movie)
+        return next
+      })
     } else {
       setSkipped((prev) => Math.max(0, prev - 1))
     }
-    setCompletedMovieTitles((prev) => {
-      const next = new Set(prev)
-      next.delete(last.movie)
-      return next
-    })
     // Return the card that replaced it to the deck so it can be drawn again later
     if (last.replacedBy !== last.movie) {
       setShownInThisTurn((prev) => {
