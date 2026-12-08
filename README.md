@@ -57,7 +57,7 @@ pnpm run validate:titles
 
 1. Discovers recent releases from **Wikipedia** box-office tables (works with zero API keys) and optionally **TMDb** across all 4 categories when `TMDB_READ_ACCESS_TOKEN` or `TMDB_API_KEY` is added to repository secrets.
 2. Deduplicates candidates against `data/movies/*.json` and `data/movies/rejected.json`.
-3. Curates for urban Indian recognisability, actability, and ASCII formatting using **GitHub Models** (automatic via `GITHUB_TOKEN` with `models: read`) or **Gemini** (if `GEMINI_API_KEY` is set), falling back cleanly to heuristic mode if unavailable.
+3. Curates for urban Indian recognisability, actability, and ASCII formatting using **Gemini** when `GEMINI_API_KEY` is set (automatically trying `gemini-3.8-flash` → `gemini-3.5-flash-lite` → `gemini-2.5-flash` with retry on transient errors), falling back cleanly to heuristic mode if unavailable.
 4. Runs `validate-titles.mjs` and opens a review PR (`chore/auto-update-movies`) with a per-category summary table.
 
 To test locally without modifying files:
