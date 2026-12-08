@@ -16,9 +16,17 @@ interface PlayerNameInputProps {
   onSubmit: (name: string) => void
   gameConfig: GameConfig
   currentTeam?: "A" | "B"
+  hasScores?: boolean
+  onEndGame?: () => void
 }
 
-export function PlayerNameInput({ onSubmit, gameConfig, currentTeam }: PlayerNameInputProps) {
+export function PlayerNameInput({
+  onSubmit,
+  gameConfig,
+  currentTeam,
+  hasScores = false,
+  onEndGame,
+}: PlayerNameInputProps) {
   const [name, setName] = useState("")
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -108,6 +116,20 @@ export function PlayerNameInput({ onSubmit, gameConfig, currentTeam }: PlayerNam
               Begin
             </Button>
           </form>
+
+          {onEndGame && (
+            <div className="flex justify-center pt-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onEndGame}
+                className="text-muted-foreground"
+              >
+                {hasScores ? "End Game" : "Back to Setup"}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
