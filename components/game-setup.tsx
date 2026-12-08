@@ -326,6 +326,15 @@ export function GameSetup({ onStartGame }: GameSetupProps) {
               >
                 Ayush Goyal
               </a>
+              {" · "}
+              <a
+                href="https://github.com/ayush987goyal/dumb-charades-app/issues/new?template=movie-update.yml"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary hover:underline transition-colors"
+              >
+                Suggest or report a movie
+              </a>
             </p>
           </div>
         </CardContent>

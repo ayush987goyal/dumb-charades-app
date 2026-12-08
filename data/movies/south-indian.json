@@ -1,5 +1,4 @@
-export const southIndianMovies = [
-  // --- TELUGU ---
+[
   "Baahubali",
   "Baahubali 2",
   "RRR",
@@ -48,8 +47,6 @@ export const southIndianMovies = [
   "Legend",
   "Simha",
   "Bheeshma",
-
-  // --- TAMIL ---
   "Robot (Enthiran)",
   "2.0",
   "Sivaji: The Boss",
@@ -87,8 +84,6 @@ export const southIndianMovies = [
   "Jeans",
   "Humse Hai Muqabala (Kadhalan)",
   "Pizza",
-
-  // --- MALAYALAM ---
   "Manjummel Boys",
   "Premalu",
   "Aavesham",
@@ -110,8 +105,6 @@ export const southIndianMovies = [
   "Ustad Hotel",
   "Pulimurugan",
   "Kishkindha Kaandam",
-
-  // --- KANNADA ---
   "KGF: Chapter 1",
   "KGF: Chapter 2",
   "Kantara",
@@ -125,5 +118,5 @@ export const southIndianMovies = [
   "Kurukshetra",
   "Kirik Party",
   "U Turn",
-  "Lucia",
+  "Lucia"
 ]

@@ -7,7 +7,9 @@
     "dev": "next dev",
     "lint": "eslint .",
     "start": "next start",
-    "validate:titles": "node scripts/validate-titles.mjs"
+    "validate:titles": "node scripts/validate-titles.mjs",
+    "movies:update": "node scripts/update-movies.mjs",
+    "movies:dry-run": "node scripts/update-movies.mjs --dry-run"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

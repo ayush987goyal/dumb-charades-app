@@ -1,5 +1,4 @@
-export const bollywoodMovies = [
-  // --- 1950S TO 1980S EVERGREEN CLASSICS AND MASALA HITS ---
+[
   "Awaara",
   "Shree 420",
   "Mother India",
@@ -88,8 +87,6 @@ export const bollywoodMovies = [
   "Masoom",
   "Tridev",
   "Parinda",
-
-  // --- 1990S GOLDEN ERA BLOCKBUSTERS AND ROM-COMS ---
   "Aashiqui",
   "Dil",
   "Ghayal",
@@ -151,8 +148,6 @@ export const bollywoodMovies = [
   "Mohra",
   "Satya",
   "Sarfarosh",
-
-  // --- 2000S ICONIC COMEDIES, DRAMA, AND ACTION STAPLES ---
   "Kaho Naa Pyaar Hai",
   "Hera Pheri",
   "Mission Kashmir",
@@ -258,8 +253,6 @@ export const bollywoodMovies = [
   "Golmaal Returns",
   "Mujhse Dosti Karoge",
   "Chandni Chowk to China",
-
-  // --- 2010 TO 2019 MODERN HITS AND QUIRKY SMALL-TOWN COMEDIES ---
   "Dabangg",
   "My Name Is Khan",
   "Housefull",
@@ -400,8 +393,6 @@ export const bollywoodMovies = [
   "Jab Harry Met Sejal",
   "Dhoom 3",
   "Thugs of Hindostan",
-
-  // --- 2020 TO 2026 RECENT BLOCKBUSTERS AND HIGH-CONCEPT HITS ---
   "Tanhaji",
   "Ludo",
   "Thappad",
@@ -460,8 +451,6 @@ export const bollywoodMovies = [
   "Singham Again",
   "Sam Bahadur",
   "Sky Force",
-
-  // --- CLASSIC "FUNNY, LITERAL, AND CHALLENGING MULTI-WORD" CHARADES GEMS ---
   "Andheri Raat Mein Diya Tere Haath Mein",
   "Jal Bin Machhli Nritya Bin Bijli",
   "Ghar Mein Ram Gali Mein Shyam",
@@ -483,8 +472,6 @@ export const bollywoodMovies = [
   "Manorama Six Feet Under",
   "Mard Ko Dard Nahi Hota",
   "Bank Chor",
-
-  // --- ADDITIONAL MULTI-WORD ROM-COMS & COMEDY STAPLES ---
   "Dil Hai Ki Manta Nahin",
   "Jab Pyaar Kisise Hota Hai",
   "Chori Chori Chupke Chupke",
@@ -502,5 +489,5 @@ export const bollywoodMovies = [
   "Baar Baar Dekho",
   "Shaadi Mein Zaroor Aana",
   "Vicky Vidya Ka Woh Wala Video",
-  "Swades",
-];
+  "Swades"
+]
