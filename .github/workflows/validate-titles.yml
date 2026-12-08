@@ -3,13 +3,15 @@ name: Validate movie titles
 on:
   pull_request:
     paths:
+      - "data/movies/**"
       - "lib/movies/**"
-      - "scripts/validate-titles.mjs"
+      - "scripts/**"
   push:
     branches: [main]
     paths:
+      - "data/movies/**"
       - "lib/movies/**"
-      - "scripts/validate-titles.mjs"
+      - "scripts/**"
 
 jobs:
   validate:
@@ -18,5 +20,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
       - run: node scripts/validate-titles.mjs

@@ -1,0 +1,93 @@
+name: Auto-update movie catalog
+
+on:
+  schedule:
+    # Run on the 1st of every month at 06:00 UTC
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run only (log proposed titles without opening a PR)"
+        type: boolean
+        default: false
+      use_ai:
+        description: "Use AI actability curation (GitHub Models or GEMINI_API_KEY)"
+        type: boolean
+        default: true
+      max_per_category:
+        description: "Maximum new titles to propose per category"
+        type: string
+        default: "8"
+      lookback_months:
+        description: "TMDb release lookback window in months"
+        type: string
+        default: "18"
+
+permissions:
+  contents: write
+  pull-requests: write
+  models: read
+
+concurrency:
+  group: auto-update-movies
+  cancel-in-progress: true
+
+jobs:
+  update-movies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Discover and curate new movies
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AI_MODEL: ${{ vars.MOVIE_UPDATER_AI_MODEL }}
+          USE_AI: ${{ inputs.use_ai == false && 'false' || 'true' }}
+        run: |
+          DRY_FLAG=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            DRY_FLAG="--dry-run"
+          fi
+          node scripts/update-movies.mjs \
+            $DRY_FLAG \
+            --max-per-category "${{ inputs.max_per_category || '8' }}" \
+            --lookback-months "${{ inputs.lookback_months || '18' }}" \
+            --summary-file /tmp/movie-update-summary.md
+
+      - name: Validate updated movie catalog
+        run: node scripts/validate-titles.mjs
+
+      - name: Attach workflow summary
+        if: always()
+        run: |
+          if [ -f /tmp/movie-update-summary.md ]; then
+            cat /tmp/movie-update-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check for catalog changes
+        id: diff
+        run: |
+          if git diff --quiet data/movies/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update Pull Request
+        if: steps.diff.outputs.changed == 'true' && inputs.dry_run != true
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: chore/auto-update-movies
+          delete-branch: true
+          commit-message: "chore(movies): add newly discovered charades titles"
+          title: "chore(movies): monthly movie catalog update"
+          body-path: /tmp/movie-update-summary.md
+          labels: movie-update

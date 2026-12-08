@@ -1,7 +1,9 @@
-import { bollywoodMovies } from "./bollywood"
-import { hollywoodMovies } from "./hollywood"
-import { southIndianMovies } from "./south-indian"
-import { worldCinemaMovies } from "./world-cinema"
+import bollywoodMovies from "../../data/movies/bollywood.json"
+import hollywoodMovies from "../../data/movies/hollywood.json"
+import southIndianMovies from "../../data/movies/south-indian.json"
+import worldCinemaMovies from "../../data/movies/world-cinema.json"
+
+export { bollywoodMovies, hollywoodMovies, southIndianMovies, worldCinemaMovies }
 
 export type MovieCategory =
   | "bollywood"
@@ -22,6 +24,20 @@ export const CATEGORY_LABELS: Record<MovieCategory, string> = {
   southindian: "South Indian",
   world: "World Cinema",
 }
+
+export const MOVIE_COUNTS_BY_CATEGORY: Record<MovieCategory, number> = {
+  bollywood: bollywoodMovies.length,
+  hollywood: hollywoodMovies.length,
+  southindian: southIndianMovies.length,
+  world: worldCinemaMovies.length,
+}
+
+export const TOTAL_MOVIE_COUNT = new Set([
+  ...bollywoodMovies,
+  ...hollywoodMovies,
+  ...southIndianMovies,
+  ...worldCinemaMovies,
+]).size
 
 export function getMoviesByCategories(categories: MovieCategory[]): string[] {
   const movies = new Set<string>()

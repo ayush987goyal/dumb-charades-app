@@ -1,0 +1,53 @@
+name: Suggest or remove a movie
+description: Suggest new charades-friendly titles or report obscure/duplicate titles to remove.
+title: "[Movies] "
+labels: ["movie-update"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest movies to add to **Dumb Charades**, or flag titles that are too obscure or hard to act out.
+        When a maintainer adds the `approved` label, a GitHub Action automatically validates the change and opens a pull request.
+
+  - type: dropdown
+    id: action
+    attributes:
+      label: Action
+      description: What should happen to the movie(s) below?
+      options:
+        - Add movie(s)
+        - Remove movie(s)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      description: Which category does this belong to?
+      options:
+        - Bollywood
+        - Hollywood
+        - South Indian
+        - World Cinema
+    validations:
+      required: true
+
+  - type: textarea
+    id: titles
+    attributes:
+      label: Movie Title(s)
+      description: One title per line, plain ASCII spelling (no decorative punctuation like `...`). For South Indian dubbed hits, use `Hindi Name (Original)` if they differ.
+      placeholder: |
+        Example Movie One
+        Example Movie Two
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (optional)
+      description: Why is this a great charades pick, or why should it be removed?
+    validations:
+      required: false

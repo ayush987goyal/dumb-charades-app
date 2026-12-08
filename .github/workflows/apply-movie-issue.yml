@@ -1,0 +1,73 @@
+name: Apply approved movie issue
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  apply-issue:
+    if: github.event.label.name == 'approved' && contains(github.event.issue.labels.*.name, 'movie-update')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Apply issue changes to movie catalog
+        id: apply
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set +e
+          node scripts/apply-movie-issue.mjs --summary-file /tmp/issue-pr-summary.md
+          EXIT_CODE=$?
+          set -e
+          if [ "$EXIT_CODE" -eq 2 ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          elif [ "$EXIT_CODE" -ne 0 ]; then
+            exit "$EXIT_CODE"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate movie catalog
+        if: steps.apply.outputs.changed == 'true'
+        run: node scripts/validate-titles.mjs
+
+      - name: Open Pull Request
+        id: cpr
+        if: steps.apply.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: chore/movie-issue-${{ github.event.issue.number }}
+          delete-branch: true
+          commit-message: "chore(movies): apply catalog update from #${{ github.event.issue.number }}"
+          title: "chore(movies): apply #${{ github.event.issue.number }}"
+          body-path: /tmp/issue-pr-summary.md
+          labels: movie-update
+
+      - name: Comment on issue with PR link
+        if: steps.cpr.outputs.pull-request-url != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ steps.cpr.outputs.pull-request-url }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --body "Opened $PR_URL to apply this catalog update."
+
+      - name: Comment when no changes were needed
+        if: steps.apply.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/issue-pr-summary.md

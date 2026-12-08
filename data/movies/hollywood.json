@@ -1,5 +1,4 @@
-export const hollywoodMovies = [
-  // Disney animation classics
+[
   "Snow White",
   "Pinocchio",
   "Dumbo",
@@ -33,8 +32,6 @@ export const hollywoodMovies = [
   "Maleficent",
   "Mufasa",
   "The Nightmare Before Christmas",
-
-  // Pixar
   "Toy Story",
   "A Bug's Life",
   "Monsters Inc",
@@ -52,8 +49,6 @@ export const hollywoodMovies = [
   "Lightyear",
   "Elemental",
   "Hoppers",
-
-  // DreamWorks
   "Shrek",
   "The Prince of Egypt",
   "Chicken Run",
@@ -72,8 +67,6 @@ export const hollywoodMovies = [
   "The Boss Baby",
   "The Bad Guys",
   "The Wild Robot",
-
-  // Illumination, Sony, Blue Sky, Warner and other animation
   "Despicable Me",
   "Minions",
   "The Secret Life of Pets",
@@ -90,8 +83,6 @@ export const hollywoodMovies = [
   "The Polar Express",
   "Spider-Man Into the Spider-Verse",
   "KPop Demon Hunters",
-
-  // Marvel
   "Iron Man",
   "The Incredible Hulk",
   "Thor",
@@ -116,8 +107,6 @@ export const hollywoodMovies = [
   "Fantastic Four",
   "Ghost Rider",
   "Blade",
-
-  // DC and other superheroes
   "Superman",
   "Man of Steel",
   "The Dark Knight",
@@ -132,8 +121,6 @@ export const hollywoodMovies = [
   "Catwoman",
   "The Mask",
   "Hellboy",
-
-  // Sci-fi and fantasy franchises
   "Star Wars",
   "Star Trek",
   "Harry Potter and the Philosopher's Stone",
@@ -170,8 +157,6 @@ export const hollywoodMovies = [
   "Clash of the Titans",
   "Prince of Persia",
   "Dune",
-
-  // Space and disaster
   "Interstellar",
   "Inception",
   "Gravity",
@@ -190,8 +175,6 @@ export const hollywoodMovies = [
   "Ready Player One",
   "Free Guy",
   "Project Hail Mary",
-
-  // Action and adventure
   "Die Hard",
   "Lethal Weapon",
   "Speed",
@@ -240,8 +223,6 @@ export const hollywoodMovies = [
   "The Gray Man",
   "Bullet Train",
   "F1",
-
-  // Spy, heist and crime
   "Mission Impossible",
   "The Bourne Identity",
   "Casino Royale",
@@ -268,8 +249,6 @@ export const hollywoodMovies = [
   "The Godfather",
   "Pulp Fiction",
   "The Wolf of Wall Street",
-
-  // Video game adaptations
   "Mortal Kombat",
   "Resident Evil",
   "Sonic the Hedgehog",
@@ -278,8 +257,6 @@ export const hollywoodMovies = [
   "Assassin's Creed",
   "A Minecraft Movie",
   "Five Nights at Freddy's",
-
-  // Comedy
   "Home Alone",
   "Baby's Day Out",
   "Mrs Doubtfire",
@@ -323,8 +300,6 @@ export const hollywoodMovies = [
   "The Intern",
   "Don't Look Up",
   "Barbie",
-
-  // Rom-com and romance
   "Pretty Woman",
   "Ghost",
   "Dirty Dancing",
@@ -354,8 +329,6 @@ export const hollywoodMovies = [
   "The Princess Diaries",
   "Freaky Friday",
   "The Bodyguard",
-
-  // Family and kids live action
   "Honey I Shrunk the Kids",
   "Stuart Little",
   "Beethoven",
@@ -379,8 +352,6 @@ export const hollywoodMovies = [
   "Tom and Jerry",
   "Space Jam",
   "The Addams Family",
-
-  // Musicals and dance
   "The Sound of Music",
   "Singin' in the Rain",
   "West Side Story",
@@ -396,8 +367,6 @@ export const hollywoodMovies = [
   "Bohemian Rhapsody",
   "Wicked",
   "Michael",
-
-  // Horror and thriller
   "Psycho",
   "The Birds",
   "The Exorcist",
@@ -440,8 +409,6 @@ export const hollywoodMovies = [
   "Gone Girl",
   "Fight Club",
   "Black Swan",
-
-  // Drama and Oscar favourites that still mime well
   "Forrest Gump",
   "The Shawshank Redemption",
   "The Green Mile",
@@ -466,11 +433,9 @@ export const hollywoodMovies = [
   "Bend It Like Beckham",
   "Oppenheimer",
   "The Odyssey",
-
-  // Timeless classics before 1980
   "Gone with the Wind",
   "The Wizard of Oz",
   "The Great Escape",
   "The Good the Bad and the Ugly",
-  "Taxi Driver",
+  "Taxi Driver"
 ]

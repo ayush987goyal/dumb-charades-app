@@ -1,5 +1,4 @@
-export const worldCinemaMovies = [
-  // --- KOREAN ---
+[
   "Parasite",
   "Train to Busan",
   "Peninsula",
@@ -15,8 +14,6 @@ export const worldCinemaMovies = [
   "Memories of Murder",
   "The Handmaiden",
   "Extreme Job",
-
-  // --- JAPANESE (ANIME AND LIVE ACTION) ---
   "Spirited Away",
   "My Neighbor Totoro",
   "Howl's Moving Castle",
@@ -41,8 +38,6 @@ export const worldCinemaMovies = [
   "Seven Samurai",
   "Battle Royale",
   "Shoplifters",
-
-  // --- BRITISH ---
   "The King's Speech",
   "Notting Hill",
   "Bridget Jones's Diary",
@@ -50,8 +45,6 @@ export const worldCinemaMovies = [
   "The Theory of Everything",
   "Pride and Prejudice",
   "Snatch",
-
-  // --- EUROPEAN ---
   "Amelie",
   "The Intouchables",
   "Leon: The Professional",
@@ -65,19 +58,15 @@ export const worldCinemaMovies = [
   "The Lives of Others",
   "Das Boot",
   "The Artist",
-
-  // --- CHINESE AND HONG KONG ---
   "Shaolin Soccer",
   "Ip Man",
   "Drunken Master",
   "Police Story",
-
-  // --- OTHER ---
   "Children of Heaven",
   "City of God",
   "A Separation",
   "Amores Perros",
   "Roma",
   "Monsoon Wedding",
-  "Everything Everywhere All at Once",
+  "Everything Everywhere All at Once"
 ]

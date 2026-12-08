@@ -36,7 +36,36 @@ Open `http://localhost:3000` in your browser.
 - `components/player-name-input.tsx`: Turn handoff screen before starting the countdown.
 - `components/game-play.tsx`: Active round timer, word count badge, movie display, wake lock, and Got It / Skip controls.
 - `components/game-results.tsx`: Round summary, player accuracy, and Team A vs. Team B leaderboard.
-- `lib/movies/`: Category movie catalogs (`bollywood.ts`, `hollywood.ts`, `south-indian.ts`, `world-cinema.ts`).
+- `data/movies/`: JSON movie catalogs (`bollywood.json`, `hollywood.json`, `south-indian.json`, `world-cinema.json`) and `rejected.json` blocklist.
+- `lib/movies/index.ts`: Category exports, deduplicated pool selection, and dynamic catalog counts.
 - `lib/haptics.ts`: Dual-engine web haptics (`navigator.vibrate` + iOS Safari switch Taptic Engine) and Screen Wake Lock helper.
 - `lib/storage.ts`: `localStorage` persistence for completed movie history.
+- `scripts/`: Title validator (`validate-titles.mjs`), automated release updater (`update-movies.mjs`), and issue-to-PR helper (`apply-movie-issue.mjs`).
 - `docs/bollywood-charades-movies-research.md`: Research criteria, primary sources, and acting cues for the Bollywood movie catalog.
+
+## Updating the movie catalog
+
+Movie lists live as plain JSON arrays in `data/movies/`. After editing any file, run:
+
+```bash
+pnpm run validate:titles
+```
+
+### Automated monthly PR workflow
+
+`.github/workflows/update-movies.yml` runs on the 1st of every month (or anytime via **Actions → Auto-update movie catalog → Run workflow**):
+
+1. Discovers recent releases from **Wikipedia** box-office tables (works with zero API keys) and optionally **TMDb** across all 4 categories when `TMDB_READ_ACCESS_TOKEN` or `TMDB_API_KEY` is added to repository secrets.
+2. Deduplicates candidates against `data/movies/*.json` and `data/movies/rejected.json`.
+3. Curates for urban Indian recognisability, actability, and ASCII formatting using **GitHub Models** (automatic via `GITHUB_TOKEN` with `models: read`) or **Gemini** (if `GEMINI_API_KEY` is set), falling back cleanly to heuristic mode if unavailable.
+4. Runs `validate-titles.mjs` and opens a review PR (`chore/auto-update-movies`) with a per-category summary table.
+
+To test locally without modifying files:
+
+```bash
+pnpm run movies:dry-run
+```
+
+### Issue-to-PR suggestions and removals
+
+Use the **Suggest or report a movie** issue form (`.github/ISSUE_TEMPLATE/movie-update.yml`). When a maintainer adds the `approved` label, `.github/workflows/apply-movie-issue.yml` automatically applies the addition or removal (adding removed titles to `data/movies/rejected.json` so they are never re-suggested), validates the catalog, and opens a PR that closes the issue.
