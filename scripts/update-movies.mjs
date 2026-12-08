@@ -20,7 +20,7 @@
  *   TMDB_READ_ACCESS_TOKEN      TMDb v4 Bearer token (enables TMDb discovery across all 4 categories)
  *   TMDB_API_KEY                TMDb v3 API key (alternative to TMDB_READ_ACCESS_TOKEN)
  *   GEMINI_API_KEY              Google Gemini API key for AI actability filtering
- *   AI_MODEL                    Override primary Gemini model ID (default fallback: gemini-3.8-flash -> gemini-3.5-flash-lite -> gemini-2.5-flash)
+ *   AI_MODEL                    Override primary Gemini model ID (default fallback: gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite -> gemini-2.5-flash)
  */
 
 import { readFileSync, writeFileSync } from "node:fs"
@@ -420,7 +420,7 @@ function parseJsonFromLlm(rawText) {
   return JSON.parse(jsonText)
 }
 
-const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+const DEFAULT_GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
 const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504])
 
 function sleep(ms) {
