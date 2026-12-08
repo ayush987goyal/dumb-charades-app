@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { SkipForward, Check, Trophy, Undo2 } from "lucide-react"
-import type { GameConfig, RoundMovieEntry } from "@/lib/types"
+import type { ActiveTurnSnapshot, GameConfig, RoundMovieEntry, TurnAction } from "@/lib/types"
 import { getMoviesByCategories, getRandomMovie } from "@/lib/movies"
 import { triggerHaptic, requestScreenWakeLock } from "@/lib/haptics"
 import { countWords } from "@/lib/word-count"
@@ -21,35 +21,46 @@ interface GamePlayProps {
     roundMovies: RoundMovieEntry[],
   ) => void
   globalCompletedMovieTitles: Set<string>
+  initialTurn?: ActiveTurnSnapshot | null
+  onTurnStateChange?: (snapshot: ActiveTurnSnapshot) => void
 }
 
-// One Got It / Skip tap during the current turn, kept so it can be undone.
-type TurnAction = {
-  movie: string
-  result: "got" | "skip"
-  // The card drawn to replace `movie`; returned to the deck on undo.
-  replacedBy: string
-}
+export function GamePlay({
+  config,
+  onGameEnd,
+  globalCompletedMovieTitles,
+  initialTurn,
+  onTurnStateChange,
+}: GamePlayProps) {
+  const initialEndTime = initialTurn ? initialTurn.endTimeMs : Date.now() + config.timePerRound * 1000
+  const initialRemaining = Math.max(0, Math.ceil((initialEndTime - Date.now()) / 1000))
+  const restoredExpiredRef = useRef(Boolean(initialTurn && initialRemaining === 0))
 
-export function GamePlay({ config, onGameEnd, globalCompletedMovieTitles }: GamePlayProps) {
   const [availableMovies, setAvailableMovies] = useState<string[]>([])
-  const [currentMovie, setCurrentMovie] = useState<string>("")
-  const [completedMovieTitles, setCompletedMovieTitles] = useState<Set<string>>(new Set())
-  const [shownInThisTurn, setShownInThisTurn] = useState<Set<string>>(new Set())
-  const [score, setScore] = useState(0)
-  const [skipped, setSkipped] = useState(0)
-  const [timeRemaining, setTimeRemaining] = useState(config.timePerRound)
-  const [isActive, setIsActive] = useState(true)
-  const [actions, setActions] = useState<TurnAction[]>([])
-  const endTimeRef = useRef<number>(Date.now() + config.timePerRound * 1000)
+  const [currentMovie, setCurrentMovie] = useState<string>(() => initialTurn?.currentMovie ?? "")
+  const [completedMovieTitles, setCompletedMovieTitles] = useState<Set<string>>(
+    () => new Set(initialTurn?.completedMovieTitles ?? []),
+  )
+  const [shownInThisTurn, setShownInThisTurn] = useState<Set<string>>(
+    () => new Set(initialTurn?.shownInThisTurn ?? (initialTurn?.currentMovie ? [initialTurn.currentMovie] : [])),
+  )
+  const [score, setScore] = useState(() => initialTurn?.score ?? 0)
+  const [skipped, setSkipped] = useState(() => initialTurn?.skipped ?? 0)
+  const [timeRemaining, setTimeRemaining] = useState(initialRemaining)
+  const [isActive, setIsActive] = useState(initialRemaining > 0)
+  const [actions, setActions] = useState<TurnAction[]>(() => initialTurn?.actions ?? [])
+  const endTimeRef = useRef<number>(initialEndTime)
+  const initializedMovieRef = useRef<boolean>(Boolean(initialTurn?.currentMovie))
   const lastWarningSecondRef = useRef<number | null>(null)
-  const warningPlayedRef = useRef(false)
+  const warningPlayedRef = useRef(initialRemaining < 10)
   const finalPlayedRef = useRef(false)
 
   const [playWarning] = useSound("/warning.mp3")
   const [playFinish] = useSound("/finish.mp3")
   const playWarningRef = useRef(playWarning)
   playWarningRef.current = playWarning
+  const onTurnStateChangeRef = useRef(onTurnStateChange)
+  onTurnStateChangeRef.current = onTurnStateChange
 
   // Acquire Screen Wake Lock and re-acquire it if the tab returns from background.
   useEffect(() => {
@@ -86,13 +97,28 @@ export function GamePlay({ config, onGameEnd, globalCompletedMovieTitles }: Game
   useEffect(() => {
     const movies = getMoviesByCategories(config.categories)
     setAvailableMovies(movies)
-    if (movies.length > 0) {
+    if (movies.length > 0 && !initializedMovieRef.current) {
+      initializedMovieRef.current = true
       const unusedMovies = movies.filter((movie) => !globalCompletedMovieTitles.has(movie))
       const firstMovie = getRandomMovie(unusedMovies.length > 0 ? unusedMovies : movies)
       setCurrentMovie(firstMovie)
       setShownInThisTurn(new Set([firstMovie]))
     }
   }, [config.categories, globalCompletedMovieTitles])
+
+  // Persist live turn state so an accidental mobile refresh resumes mid-round cleanly.
+  useEffect(() => {
+    if (!currentMovie || !onTurnStateChangeRef.current) return
+    onTurnStateChangeRef.current({
+      currentMovie,
+      score,
+      skipped,
+      endTimeMs: endTimeRef.current,
+      actions,
+      completedMovieTitles: Array.from(completedMovieTitles),
+      shownInThisTurn: Array.from(shownInThisTurn),
+    })
+  }, [currentMovie, score, skipped, actions, completedMovieTitles, shownInThisTurn])
 
   // Wall-clock countdown so timer stays accurate across sleeps/backgrounding without recreating intervals every second.
   useEffect(() => {
@@ -134,13 +160,20 @@ export function GamePlay({ config, onGameEnd, globalCompletedMovieTitles }: Game
   useEffect(() => {
     if (!isActive && timeRemaining === 0 && !finalPlayedRef.current) {
       finalPlayedRef.current = true
-      triggerHaptic("finish")
-      playFinish()
 
       const roundMovies: RoundMovieEntry[] = actions.map(({ movie, result }) => ({ movie, result }))
       if (currentMovie) {
         roundMovies.push({ movie: currentMovie, result: "timeout", originallyTimeout: true })
       }
+
+      if (restoredExpiredRef.current) {
+        // Timer already expired while away; transition straight to results without a surprise buzzer.
+        onGameEnd(score, skipped, score + skipped, completedMovieTitles, roundMovies)
+        return
+      }
+
+      triggerHaptic("finish")
+      playFinish()
 
       setTimeout(() => {
         onGameEnd(score, skipped, score + skipped, completedMovieTitles, roundMovies)

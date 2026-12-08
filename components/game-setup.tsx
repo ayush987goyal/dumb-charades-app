@@ -29,15 +29,42 @@ import {
   History,
   ChevronDown,
   ChevronUp,
+  Play,
+  X,
 } from "lucide-react"
 import { type MovieCategory, CATEGORY_LABELS } from "@/lib/movies"
-import type { GameConfig } from "@/lib/types"
+import type { ActiveGameSession, GameConfig } from "@/lib/types"
 import { clearMovieHistory, getCompletedMovies } from "@/lib/storage"
 import { triggerHaptic } from "@/lib/haptics"
 
 interface GameSetupProps {
   onStartGame: (config: GameConfig) => void
   onHistoryCleared?: () => void
+  resumableSession?: ActiveGameSession | null
+  onResumeSession?: () => void
+  onDiscardSession?: () => void
+}
+
+function summarizeSession(session: ActiveGameSession): string {
+  const parts: string[] = []
+  if (session.sessionPlayers.length > 0) {
+    if (session.gameConfig.gameMode === "team") {
+      const teamA = session.sessionPlayers.filter((p) => p.team === "A").reduce((sum, p) => sum + p.score, 0)
+      const teamB = session.sessionPlayers.filter((p) => p.team === "B").reduce((sum, p) => sum + p.score, 0)
+      parts.push(`Team A: ${teamA} · Team B: ${teamB}`)
+    } else {
+      const count = session.sessionPlayers.length
+      parts.push(`${count} ${count === 1 ? "round" : "rounds"} played`)
+    }
+  }
+  if (session.screen === "playing" && session.playerName) {
+    parts.push(`${session.playerName}'s turn in progress`)
+  } else if (session.screen === "playerEntry" && session.gameConfig.gameMode === "team") {
+    parts.push(`Team ${session.currentTeam} up next`)
+  } else if (session.screen === "results" && session.playerName) {
+    parts.push(`${session.playerName}'s results`)
+  }
+  return parts.join(" • ") || "Saved game ready to continue"
 }
 
 const TIME_OPTIONS = [
@@ -47,7 +74,13 @@ const TIME_OPTIONS = [
   { label: "5 minutes", value: 300 },
 ]
 
-export function GameSetup({ onStartGame, onHistoryCleared }: GameSetupProps) {
+export function GameSetup({
+  onStartGame,
+  onHistoryCleared,
+  resumableSession,
+  onResumeSession,
+  onDiscardSession,
+}: GameSetupProps) {
   const [timePerRound, setTimePerRound] = useState(120)
   const [selectedCategories, setSelectedCategories] = useState<MovieCategory[]>(["bollywood"])
   const [gameMode, setGameMode] = useState<"individual" | "team">("team")
@@ -98,6 +131,44 @@ export function GameSetup({ onStartGame, onHistoryCleared }: GameSetupProps) {
           <CardDescription className="text-base sm:text-lg">Configure game settings for all players</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6 sm:space-y-8 p-4 sm:p-6">
+          {/* Resume previous game banner */}
+          {resumableSession && onResumeSession && onDiscardSession && (
+            <div className="rounded-xl bg-primary/10 border-2 border-primary/30 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-sm sm:text-base font-semibold text-foreground">Game in progress</p>
+                <p className="text-xs sm:text-sm text-muted-foreground break-words">
+                  {summarizeSession(resumableSession)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    triggerHaptic("start")
+                    onResumeSession()
+                  }}
+                  className="gap-1.5"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Resume
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    triggerHaptic("light")
+                    onDiscardSession()
+                  }}
+                  aria-label="Discard saved game"
+                  className="gap-1 text-muted-foreground"
+                >
+                  <X className="h-4 w-4" />
+                  Discard
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Game Mode Selection */}
           <div className="space-y-3 sm:space-y-4">
             <div className="flex items-center gap-2">

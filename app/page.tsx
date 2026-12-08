@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { PlayerNameInput } from "@/components/player-name-input"
 import { GameSetup } from "@/components/game-setup"
 import { GamePlay } from "@/components/game-play"
@@ -15,67 +15,144 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { getCompletedMovies, addCompletedMovies, removeCompletedMovies } from "@/lib/storage"
-import type { GameConfig, Player, RoundMovieEntry, RoundMovieOutcome } from "@/lib/types"
-
-type GameScreen = "setup" | "playerEntry" | "playing" | "results"
+import {
+  getCompletedMovies,
+  addCompletedMovies,
+  removeCompletedMovies,
+  getActiveSession,
+  saveActiveSession,
+  clearActiveSession,
+} from "@/lib/storage"
+import type {
+  ActiveGameSession,
+  ActiveTurnSnapshot,
+  GameConfig,
+  GameResultsSnapshot,
+  GameScreen,
+  Player,
+  RoundMovieEntry,
+  RoundMovieOutcome,
+} from "@/lib/types"
 
 export default function Home() {
   const [screen, setScreen] = useState<GameScreen>("setup")
   const [playerName, setPlayerName] = useState<string>("")
   const [gameConfig, setGameConfig] = useState<GameConfig | null>(null)
-  const [gameResults, setGameResults] = useState<{
-    score: number
-    skipped: number
-    total: number
-    roundMovies: RoundMovieEntry[]
-  } | null>(null)
+  const [gameResults, setGameResults] = useState<GameResultsSnapshot | null>(null)
+  const [activeTurn, setActiveTurn] = useState<ActiveTurnSnapshot | null>(null)
+  const [resumableSession, setResumableSession] = useState<ActiveGameSession | null>(null)
   const [globalCompletedMovieTitles, setGlobalCompletedMovieTitles] = useState<Set<string>>(new Set())
   const [sessionPlayers, setSessionPlayers] = useState<Player[]>([])
   const [currentTeam, setCurrentTeam] = useState<"A" | "B">("A")
   const [isNewGameDialogOpen, setIsNewGameDialogOpen] = useState(false)
+  const [isHydrated, setIsHydrated] = useState(false)
+  const restoredTurnRef = useRef<ActiveTurnSnapshot | null>(null)
 
   useEffect(() => {
     const completed = getCompletedMovies()
     setGlobalCompletedMovieTitles(new Set(completed))
+
+    const saved = getActiveSession()
+    if (saved && (saved.sessionPlayers.length > 0 || saved.screen === "playing" || saved.screen === "results")) {
+      setResumableSession(saved)
+    }
+
+    setIsHydrated(true)
   }, [])
 
+  // Persist active session once gameplay has started (or scores exist) so refreshes offer 1-tap Resume on Setup.
+  useEffect(() => {
+    if (!isHydrated) return
+    if (screen === "setup" || !gameConfig) return
+
+    const hasMeaningfulProgress =
+      sessionPlayers.length > 0 || screen === "results" || (screen === "playing" && activeTurn !== null)
+    if (!hasMeaningfulProgress) return
+
+    const persistScreen = screen === "playing" && !activeTurn ? "playerEntry" : screen
+    saveActiveSession({
+      screen: persistScreen,
+      gameConfig,
+      playerName,
+      sessionPlayers,
+      currentTeam,
+      gameResults,
+      activeTurn: persistScreen === "playing" ? activeTurn : null,
+    })
+  }, [isHydrated, screen, gameConfig, playerName, sessionPlayers, currentTeam, gameResults, activeTurn])
+
   const handleStartGame = (config: GameConfig) => {
+    clearActiveSession()
+    setResumableSession(null)
     setGameConfig(config)
+    setSessionPlayers([])
+    setPlayerName("")
+    setGameResults(null)
     setCurrentTeam("A")
+    setActiveTurn(null)
+    restoredTurnRef.current = null
     setScreen("playerEntry")
+  }
+
+  const handleResumeSession = () => {
+    if (!resumableSession) return
+    setGameConfig(resumableSession.gameConfig)
+    setPlayerName(resumableSession.playerName)
+    setSessionPlayers(resumableSession.sessionPlayers)
+    setCurrentTeam(resumableSession.currentTeam)
+    setGameResults(resumableSession.gameResults)
+    setActiveTurn(resumableSession.activeTurn)
+    restoredTurnRef.current = resumableSession.activeTurn
+    setScreen(resumableSession.screen)
+    setResumableSession(null)
+  }
+
+  const handleDiscardSession = () => {
+    clearActiveSession()
+    setResumableSession(null)
   }
 
   const handlePlayerNameSubmit = (name: string) => {
     setPlayerName(name)
+    setActiveTurn(null)
+    restoredTurnRef.current = null
     setScreen("playing")
   }
 
-  const handleGameEnd = (
-    score: number,
-    skipped: number,
-    total: number,
-    completedMovieTitles: Set<string>,
-    roundMovies: RoundMovieEntry[],
-  ) => {
-    setGameResults({ score, skipped, total, roundMovies })
+  const handleTurnStateChange = useCallback((snapshot: ActiveTurnSnapshot) => {
+    setActiveTurn(snapshot)
+  }, [])
 
-    const accuracy = total > 0 ? Math.round((score / total) * 100) : 0
-    const newPlayer: Player = {
-      name: playerName,
-      team: gameConfig?.gameMode === "team" ? currentTeam : undefined,
-      score,
-      skipped,
-      total,
-      accuracy,
-    }
-    setSessionPlayers((prev) => [...prev, newPlayer])
+  const handleGameEnd = useCallback(
+    (
+      score: number,
+      skipped: number,
+      total: number,
+      completedMovieTitles: Set<string>,
+      roundMovies: RoundMovieEntry[],
+    ) => {
+      setActiveTurn(null)
+      restoredTurnRef.current = null
+      setGameResults({ score, skipped, total, roundMovies })
 
-    const newCompletedTitles = Array.from(completedMovieTitles)
-    addCompletedMovies(newCompletedTitles)
-    setGlobalCompletedMovieTitles((prev) => new Set([...prev, ...completedMovieTitles]))
-    setScreen("results")
-  }
+      const accuracy = total > 0 ? Math.round((score / total) * 100) : 0
+      const newPlayer: Player = {
+        name: playerName,
+        team: gameConfig?.gameMode === "team" ? currentTeam : undefined,
+        score,
+        skipped,
+        total,
+        accuracy,
+      }
+      setSessionPlayers((prev) => [...prev, newPlayer])
+
+      const newCompletedTitles = Array.from(completedMovieTitles)
+      addCompletedMovies(newCompletedTitles)
+      setGlobalCompletedMovieTitles((prev) => new Set([...prev, ...completedMovieTitles]))
+      setScreen("results")
+    },
+    [playerName, gameConfig?.gameMode, currentTeam],
+  )
 
   const handleToggleRoundMovie = (index: number) => {
     if (!gameResults) return
@@ -121,20 +198,34 @@ export default function Home() {
   const handleNextPlayer = () => {
     setPlayerName("")
     setGameResults(null)
+    setActiveTurn(null)
+    restoredTurnRef.current = null
     if (gameConfig?.gameMode === "team") {
       setCurrentTeam((prev) => (prev === "A" ? "B" : "A"))
     }
     setScreen("playerEntry")
   }
 
-  const confirmNewGame = () => {
+  const resetToSetup = () => {
     setIsNewGameDialogOpen(false)
+    clearActiveSession()
+    setResumableSession(null)
     setSessionPlayers([])
     setPlayerName("")
     setGameConfig(null)
     setGameResults(null)
+    setActiveTurn(null)
+    restoredTurnRef.current = null
     setCurrentTeam("A")
     setScreen("setup")
+  }
+
+  const handleRequestEndGame = () => {
+    if (sessionPlayers.length > 0) {
+      setIsNewGameDialogOpen(true)
+    } else {
+      resetToSetup()
+    }
   }
 
   return (
@@ -143,6 +234,9 @@ export default function Home() {
         <GameSetup
           onStartGame={handleStartGame}
           onHistoryCleared={() => setGlobalCompletedMovieTitles(new Set())}
+          resumableSession={resumableSession}
+          onResumeSession={handleResumeSession}
+          onDiscardSession={handleDiscardSession}
         />
       )}
       {screen === "playerEntry" && gameConfig && (
@@ -150,6 +244,8 @@ export default function Home() {
           onSubmit={handlePlayerNameSubmit}
           gameConfig={gameConfig}
           currentTeam={gameConfig.gameMode === "team" ? currentTeam : undefined}
+          hasScores={sessionPlayers.length > 0}
+          onEndGame={handleRequestEndGame}
         />
       )}
       {screen === "playing" && gameConfig && (
@@ -157,6 +253,8 @@ export default function Home() {
           config={gameConfig}
           onGameEnd={handleGameEnd}
           globalCompletedMovieTitles={globalCompletedMovieTitles}
+          initialTurn={restoredTurnRef.current}
+          onTurnStateChange={handleTurnStateChange}
         />
       )}
       {screen === "results" && gameResults && gameConfig && (
@@ -184,7 +282,7 @@ export default function Home() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmNewGame}>Start New Game</AlertDialogAction>
+            <AlertDialogAction onClick={resetToSetup}>Start New Game</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
