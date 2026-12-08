@@ -5,6 +5,17 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import {
   Film,
   Timer,
   Sparkles,
@@ -26,6 +37,7 @@ import { triggerHaptic } from "@/lib/haptics"
 
 interface GameSetupProps {
   onStartGame: (config: GameConfig) => void
+  onHistoryCleared?: () => void
 }
 
 const TIME_OPTIONS = [
@@ -35,7 +47,7 @@ const TIME_OPTIONS = [
   { label: "5 minutes", value: 300 },
 ]
 
-export function GameSetup({ onStartGame }: GameSetupProps) {
+export function GameSetup({ onStartGame, onHistoryCleared }: GameSetupProps) {
   const [timePerRound, setTimePerRound] = useState(120)
   const [selectedCategories, setSelectedCategories] = useState<MovieCategory[]>(["bollywood"])
   const [gameMode, setGameMode] = useState<"individual" | "team">("team")
@@ -55,23 +67,15 @@ export function GameSetup({ onStartGame }: GameSetupProps) {
   }
 
   const handleStart = () => {
-    if (selectedCategories.length === 0) {
-      alert("Please select at least one category")
-      return
-    }
+    if (selectedCategories.length === 0) return
     triggerHaptic("start")
     onStartGame({ timePerRound, categories: selectedCategories, gameMode })
   }
 
   const handleClearHistory = () => {
-    if (
-      confirm(
-        "Are you sure you want to clear all movie history? Previously guessed movies will be able to appear again.",
-      )
-    ) {
-      clearMovieHistory()
-      setCompletedCount(0)
-    }
+    clearMovieHistory()
+    setCompletedCount(0)
+    onHistoryCleared?.()
   }
 
   const categories: MovieCategory[] = [
@@ -189,10 +193,26 @@ export function GameSetup({ onStartGame }: GameSetupProps) {
                     {completedCount} {completedCount === 1 ? "movie" : "movies"} completed across all games
                   </p>
                 </div>
-                <Button variant="outline" size="sm" onClick={handleClearHistory} className="gap-2 bg-transparent">
-                  <Trash2 className="h-4 w-4" />
-                  Clear History
-                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+                      <Trash2 className="h-4 w-4" />
+                      Clear History
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Clear movie history?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Previously guessed movies will be able to appear again in future rounds.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleClearHistory}>Clear History</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             </div>
           )}
