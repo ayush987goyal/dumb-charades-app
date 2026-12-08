@@ -20,7 +20,7 @@
  *   TMDB_READ_ACCESS_TOKEN      TMDb v4 Bearer token (enables TMDb discovery across all 4 categories)
  *   TMDB_API_KEY                TMDb v3 API key (alternative to TMDB_READ_ACCESS_TOKEN)
  *   GEMINI_API_KEY              Google Gemini API key for AI actability filtering
- *   AI_MODEL                    Override primary Gemini model ID (default fallback: gemini-3.8-flash -> gemini-3.5-flash-lite -> gemini-2.5-flash)
+ *   AI_MODEL                    Override primary Gemini model ID (default fallback: gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite -> gemini-2.5-flash)
  */
 
 import { readFileSync, writeFileSync } from "node:fs"
@@ -405,7 +405,7 @@ function buildCurationPrompt(candidates, maxPerCategory) {
     "   - Korean hits, major Japanese anime films, and famous non-English global hits belong in `world`.",
     `5. SELECTIVITY: Keep at most ${maxPerCategory} titles per category. Be selective — quality matters much more than volume.`,
     "",
-    "Return ONLY valid JSON matching this schema (no markdown fences):",
+    "Return ONLY valid JSON matching this schema (no markdown fences). Include ONLY the movies you decide to keep (omit rejected ones):",
     '{ "decisions": [{ "sourceTitle": "exact input title", "keep": true, "title": "Cleaned Title", "category": "bollywood|hollywood|southindian|world", "reason": "Short 1-sentence reason" }] }',
     "",
     "Candidates:",
@@ -420,7 +420,7 @@ function parseJsonFromLlm(rawText) {
   return JSON.parse(jsonText)
 }
 
-const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+const DEFAULT_GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
 const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504])
 
 function sleep(ms) {
@@ -428,18 +428,26 @@ function sleep(ms) {
 }
 
 async function callGeminiModel(model, geminiKey, prompt) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
   const maxAttempts = 2
+  const generationConfig = { responseMimeType: "application/json" }
+  if (/^gemini-[34]/i.test(model)) {
+    generationConfig.thinkingConfig = { thinkingLevel: "LOW" }
+  }
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "User-Agent": USER_AGENT },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": geminiKey,
+        "User-Agent": USER_AGENT,
+      },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json" },
+        generationConfig,
       }),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(180_000),
     })
 
     if (res.ok) {
