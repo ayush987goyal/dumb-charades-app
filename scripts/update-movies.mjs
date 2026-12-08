@@ -336,8 +336,12 @@ function isAlreadyKnown(title, catalog) {
   const withoutBrackets = title.replace(/\([^)]*\)/g, " ").trim()
   if (known(norm(withoutBrackets))) return true
 
-  // Catch Wikipedia full subtitles for films already stored by short name, e.g.
-  // "Pushpa 2: The Rule" (already have "Pushpa 2"), "Baahubali: The Beginning" (already have "Baahubali"),
+  // Block plain numbered sequels of existing titles (e.g. "Toy Story 5", "Zootopia 2", "Cocktail 2", "Jailer 2").
+  const numberedMatch = withoutBrackets.match(/^(.+?)\s+(?:[2-9]|1\d|ii|iii|iv|v|vi)$/i)
+  if (numberedMatch && known(norm(numberedMatch[1]))) return true
+
+  // Catch colon-subtitled variants of existing titles, e.g.
+  // "Pushpa 2: The Rule" (already have "Pushpa 2" or "Pushpa"), "Baahubali: The Beginning" / "Drishyam: The Conclusion",
   // or "Salaar: Part 1 - Ceasefire" (already have "Salaar").
   const colonIdx = withoutBrackets.indexOf(":")
   if (colonIdx > 0) {
@@ -345,10 +349,15 @@ function isAlreadyKnown(title, catalog) {
     const subtitle = withoutBrackets.slice(colonIdx + 1).trim()
     const prefixNorm = norm(prefix)
     const isNumberedPrefix = /\b\d+$/.test(prefixNorm)
-    const isFirstPartSubtitle = /^(?:part\s*(?:1|one|i)\b|chapter\s*(?:1|one|i)\b|the\s+(?:beginning|rise)\b)/i.test(
-      subtitle,
-    )
-    if ((isNumberedPrefix || isFirstPartSubtitle) && known(prefixNorm)) {
+    const unnumberedPrefix = prefix.replace(/\s+(?:[2-9]|1\d|ii|iii|iv|v|vi)$/i, "").trim()
+    const isGenericFranchiseSubtitle =
+      /^(?:part\s*(?:1|one|i)\b|chapter\s*(?:1|one|i)\b|the\s+(?:beginning|rise|conclusion|epic|final\s+chapter)\b)/i.test(
+        subtitle,
+      )
+    if (isNumberedPrefix && (known(prefixNorm) || known(norm(unnumberedPrefix)))) {
+      return true
+    }
+    if (isGenericFranchiseSubtitle && known(prefixNorm)) {
       return true
     }
   }
@@ -378,7 +387,7 @@ function prefilterCandidates(rawCandidates, catalog) {
   return filtered
 }
 
-// --- Optional AI Actability Curation (GitHub Models or Gemini) ---
+// --- Optional AI Actability Curation (Gemini API) ---
 
 function buildCurationPrompt(candidates, maxPerCategory) {
   const simplified = candidates.map((c) => ({
@@ -403,7 +412,8 @@ function buildCurationPrompt(candidates, maxPerCategory) {
     "   - Pan-India Telugu/Tamil/Malayalam/Kannada hits belong in `southindian` (NOT `bollywood`). If Hindi audiences know a dubbed title different from the original, format as `Hindi Name (Original)` (e.g. `Makkhi (Eega)`).",
     "   - British/English-language mainstream releases belong in `hollywood`.",
     "   - Korean hits, major Japanese anime films, and famous non-English global hits belong in `world`.",
-    `5. SELECTIVITY: Keep at most ${maxPerCategory} titles per category. Be selective — quality matters much more than volume.`,
+    "5. NO REDUNDANT SEQUELS OR FRANCHISE REPEATS: Reject plain numbered sequels (e.g. `Toy Story 5`, `Zootopia 2`, `Cocktail 2`, `Awarapan 2`, `Jailer 2`, `Frozen 2`, `Inside Out 2`) — acting a base title plus a finger count feels like a repeat. Also reject subtitled sequels or franchise reboots when the base movie is already well-known (e.g. `The Fantastic 4: First Steps`, `The Hunger Games: Sunrise on the Reaping`, `Drishyam: The Conclusion`, `Bahubali: The Epic`), UNLESS the subtitle itself is iconic and introduces fresh, concrete mimeable words.",
+    `6. SELECTIVITY: Keep at most ${maxPerCategory} titles per category. Be selective — quality matters much more than volume.`,
     "",
     "Return ONLY valid JSON matching this schema (no markdown fences). Include ONLY the movies you decide to keep (omit rejected ones):",
     '{ "decisions": [{ "sourceTitle": "exact input title", "keep": true, "title": "Cleaned Title", "category": "bollywood|hollywood|southindian|world", "reason": "Short 1-sentence reason" }] }',
