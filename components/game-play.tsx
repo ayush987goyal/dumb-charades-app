@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress"
 import { SkipForward, Check, Trophy, Undo2 } from "lucide-react"
 import type { ActiveTurnSnapshot, GameConfig, RoundMovieEntry, TurnAction } from "@/lib/types"
 import { getMoviesByCategories, getRandomMovie } from "@/lib/movies"
+import { selectNextMoviePool } from "@/lib/rounds"
 import { triggerHaptic, requestScreenWakeLock } from "@/lib/haptics"
 import { countWords } from "@/lib/word-count"
 import useSound from "use-sound"
@@ -21,6 +22,7 @@ interface GamePlayProps {
     roundMovies: RoundMovieEntry[],
   ) => void
   globalCompletedMovieTitles: Set<string>
+  sessionSeenMovieTitles: Set<string>
   initialTurn?: ActiveTurnSnapshot | null
   onTurnStateChange?: (snapshot: ActiveTurnSnapshot) => void
 }
@@ -29,6 +31,7 @@ export function GamePlay({
   config,
   onGameEnd,
   globalCompletedMovieTitles,
+  sessionSeenMovieTitles,
   initialTurn,
   onTurnStateChange,
 }: GamePlayProps) {
@@ -99,12 +102,12 @@ export function GamePlay({
     setAvailableMovies(movies)
     if (movies.length > 0 && !initializedMovieRef.current) {
       initializedMovieRef.current = true
-      const unusedMovies = movies.filter((movie) => !globalCompletedMovieTitles.has(movie))
-      const firstMovie = getRandomMovie(unusedMovies.length > 0 ? unusedMovies : movies)
+      const pool = selectNextMoviePool(movies, globalCompletedMovieTitles, sessionSeenMovieTitles, new Set())
+      const firstMovie = getRandomMovie(pool)
       setCurrentMovie(firstMovie)
       setShownInThisTurn(new Set([firstMovie]))
     }
-  }, [config.categories, globalCompletedMovieTitles])
+  }, [config.categories, globalCompletedMovieTitles, sessionSeenMovieTitles])
 
   // Persist live turn state so an accidental mobile refresh resumes mid-round cleanly.
   useEffect(() => {
@@ -182,20 +185,17 @@ export function GamePlay({
   }, [isActive, timeRemaining, score, skipped, completedMovieTitles, actions, currentMovie, onGameEnd, playFinish])
 
   const getNextMovie = useCallback((): string => {
-    const excludedTitles = new Set([...globalCompletedMovieTitles, ...shownInThisTurn])
-    const unusedMovies = availableMovies.filter((movie) => !excludedTitles.has(movie))
-
-    let newMovie: string
-    if (unusedMovies.length === 0) {
-      const availableForRepeat = availableMovies.filter((movie) => !globalCompletedMovieTitles.has(movie))
-      newMovie = getRandomMovie(availableForRepeat.length > 0 ? availableForRepeat : availableMovies)
-    } else {
-      newMovie = getRandomMovie(unusedMovies)
-    }
+    const pool = selectNextMoviePool(
+      availableMovies,
+      globalCompletedMovieTitles,
+      sessionSeenMovieTitles,
+      shownInThisTurn,
+    )
+    const newMovie = getRandomMovie(pool)
     setCurrentMovie(newMovie)
     setShownInThisTurn((prev) => new Set([...prev, newMovie]))
     return newMovie
-  }, [availableMovies, globalCompletedMovieTitles, shownInThisTurn])
+  }, [availableMovies, globalCompletedMovieTitles, sessionSeenMovieTitles, shownInThisTurn])
 
   const recordAndAdvance = useCallback(
     (result: TurnAction["result"]) => {
@@ -217,11 +217,15 @@ export function GamePlay({
     recordAndAdvance("got")
   }, [recordAndAdvance])
 
+  const skipsRemaining = config.maxSkips === null ? null : Math.max(0, config.maxSkips - skipped)
+  const canSkip = timeRemaining > 0 && (skipsRemaining === null || skipsRemaining > 0)
+
   const handleSkip = useCallback(() => {
+    if (!canSkip) return
     triggerHaptic("skip")
     setSkipped((prev) => prev + 1)
     recordAndAdvance("skip")
-  }, [recordAndAdvance])
+  }, [canSkip, recordAndAdvance])
 
   const handleUndo = useCallback(() => {
     const last = actions[actions.length - 1]
@@ -292,8 +296,22 @@ export function GamePlay({
             <div className="flex items-center gap-2">
               <SkipForward className="h-5 w-5 sm:h-6 sm:w-6 text-muted-foreground flex-shrink-0" />
               <div className="text-left">
-                <p className="text-xs sm:text-sm text-muted-foreground">Skipped</p>
-                <p className="text-2xl sm:text-3xl font-bold tabular-nums">{skipped}</p>
+                <p className="text-xs sm:text-sm text-muted-foreground">
+                  {config.maxSkips === null ? "Skipped" : "Skips Left"}
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold tabular-nums">
+                  {config.maxSkips === null ? (
+                    skipped
+                  ) : (
+                    <>
+                      <span className={skipsRemaining === 0 ? "text-muted-foreground" : ""}>{skipsRemaining}</span>
+                      <span className="text-base sm:text-lg font-medium text-muted-foreground">
+                        {" "}
+                        / {config.maxSkips}
+                      </span>
+                    </>
+                  )}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -321,12 +339,17 @@ export function GamePlay({
               size="lg"
               variant="outline"
               onClick={handleSkip}
-              disabled={timeRemaining === 0}
+              disabled={!canSkip}
               className="h-16 sm:h-20 text-base sm:text-xl gap-2 border-2 bg-transparent"
             >
               <SkipForward className="h-5 w-5 sm:h-6 sm:w-6" />
-              <span className="hidden xs:inline">Skip</span>
-              <span className="xs:hidden">Skip</span>
+              <span>
+                {config.maxSkips === null
+                  ? "Skip"
+                  : skipsRemaining === 0
+                    ? "No Skips Left"
+                    : `Skip (${skipsRemaining})`}
+              </span>
             </Button>
             <Button
               size="lg"

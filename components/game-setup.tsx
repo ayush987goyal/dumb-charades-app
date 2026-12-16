@@ -31,9 +31,13 @@ import {
   ChevronUp,
   Play,
   X,
+  SkipForward,
+  Minus,
+  Plus,
 } from "lucide-react"
 import { type MovieCategory, CATEGORY_LABELS } from "@/lib/movies"
 import type { ActiveGameSession, GameConfig } from "@/lib/types"
+import { getTeamScores } from "@/lib/rounds"
 import { clearMovieHistory, getCompletedMovies } from "@/lib/storage"
 import { triggerHaptic } from "@/lib/haptics"
 
@@ -47,20 +51,27 @@ interface GameSetupProps {
 
 function summarizeSession(session: ActiveGameSession): string {
   const parts: string[] = []
-  if (session.sessionPlayers.length > 0) {
+  if (session.currentRound > 1) {
+    parts.push(`Round ${session.currentRound}`)
+  }
+  if (session.turns.length > 0) {
     if (session.gameConfig.gameMode === "team") {
-      const teamA = session.sessionPlayers.filter((p) => p.team === "A").reduce((sum, p) => sum + p.score, 0)
-      const teamB = session.sessionPlayers.filter((p) => p.team === "B").reduce((sum, p) => sum + p.score, 0)
-      parts.push(`Team A: ${teamA} · Team B: ${teamB}`)
+      const scores = getTeamScores(session.turns)
+      parts.push(`Team A: ${scores.A} · Team B: ${scores.B}`)
     } else {
-      const count = session.sessionPlayers.length
-      parts.push(`${count} ${count === 1 ? "round" : "rounds"} played`)
+      const count = session.turns.length
+      parts.push(`${count} ${count === 1 ? "turn" : "turns"} played`)
     }
   }
   if (session.screen === "playing" && session.playerName) {
     parts.push(`${session.playerName}'s turn in progress`)
-  } else if (session.screen === "playerEntry" && session.gameConfig.gameMode === "team") {
-    parts.push(`Team ${session.currentTeam} up next`)
+  } else if (session.screen === "playerEntry") {
+    const nextScheduled = session.roundQueue[session.queueIndex]
+    if (nextScheduled) {
+      parts.push(`${nextScheduled.name} up next`)
+    } else if (session.gameConfig.gameMode === "team") {
+      parts.push(`Team ${session.currentTeam} up next`)
+    }
   } else if (session.screen === "results" && session.playerName) {
     parts.push(`${session.playerName}'s results`)
   }
@@ -82,6 +93,7 @@ export function GameSetup({
   onDiscardSession,
 }: GameSetupProps) {
   const [timePerRound, setTimePerRound] = useState(120)
+  const [maxSkips, setMaxSkips] = useState<number | null>(null)
   const [selectedCategories, setSelectedCategories] = useState<MovieCategory[]>(["bollywood"])
   const [gameMode, setGameMode] = useState<"individual" | "team">("team")
   // Start at 0 and read localStorage after mount, so the server and first client render match.
@@ -102,7 +114,7 @@ export function GameSetup({
   const handleStart = () => {
     if (selectedCategories.length === 0) return
     triggerHaptic("start")
-    onStartGame({ timePerRound, categories: selectedCategories, gameMode })
+    onStartGame({ timePerRound, categories: selectedCategories, gameMode, maxSkips })
   }
 
   const handleClearHistory = () => {
@@ -216,6 +228,82 @@ export function GameSetup({
                 </Button>
               ))}
             </div>
+          </div>
+
+          {/* Skips Per Turn Selection */}
+          <div className="space-y-3 sm:space-y-4">
+            <div className="flex items-center gap-2">
+              <SkipForward className="h-4 w-4 sm:h-5 sm:w-5 text-primary flex-shrink-0" />
+              <Label className="text-base sm:text-lg font-semibold">Allowed Skips Per Turn</Label>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                type="button"
+                variant={maxSkips === null ? "default" : "outline"}
+                onClick={() => {
+                  triggerHaptic("light")
+                  setMaxSkips(null)
+                }}
+                className="h-auto py-3 sm:py-4 text-sm sm:text-base"
+              >
+                Unlimited
+              </Button>
+
+              {maxSkips === null ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    triggerHaptic("light")
+                    setMaxSkips(3)
+                  }}
+                  className="h-auto py-3 sm:py-4 text-sm sm:text-base"
+                >
+                  Set Limit
+                </Button>
+              ) : (
+                <div className="flex items-center justify-between rounded-md border-2 border-primary bg-primary/10 px-1.5 py-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Decrease allowed skips"
+                    disabled={maxSkips <= 0}
+                    onClick={() => {
+                      triggerHaptic("light")
+                      setMaxSkips((prev) => Math.max(0, (prev ?? 3) - 1))
+                    }}
+                    className="h-9 w-9 text-foreground hover:bg-primary/20"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <span className="text-sm sm:text-base font-semibold tabular-nums px-1 text-center">
+                    {maxSkips === 0 ? "No skips" : `${maxSkips} ${maxSkips === 1 ? "skip" : "skips"}`}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Increase allowed skips"
+                    disabled={maxSkips >= 99}
+                    onClick={() => {
+                      triggerHaptic("light")
+                      setMaxSkips((prev) => Math.min(99, (prev ?? 3) + 1))
+                    }}
+                    className="h-9 w-9 text-foreground hover:bg-primary/20"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {maxSkips === null
+                ? "Players can skip as many movies as they want"
+                : maxSkips === 0
+                  ? "Skipping is disabled during turns"
+                  : `Each player can skip up to ${maxSkips} ${maxSkips === 1 ? "movie" : "movies"} per turn`}
+            </p>
           </div>
 
           {/* Category Selection */}
