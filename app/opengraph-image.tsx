@@ -23,9 +23,9 @@ export default function OpenGraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "56px 64px",
-          background: "linear-gradient(135deg, #0b0e14 0%, #151923 55%, #23160c 100%)",
-          color: "#f8fafc",
-          fontFamily: "system-ui, -apple-system, sans-serif",
+          background: "linear-gradient(135deg, #f6efe4 0%, #f1e8da 60%, #e9dcc9 100%)",
+          color: "#1e1714",
+          fontFamily: "Georgia, serif",
         }}
       >
         {/* Top brand row */}
@@ -35,9 +35,8 @@ export default function OpenGraphImage() {
               style={{
                 width: "64px",
                 height: "64px",
-                borderRadius: "18px",
-                background: "rgba(249, 115, 22, 0.16)",
-                border: "2px solid rgba(249, 115, 22, 0.5)",
+                borderRadius: "16px",
+                background: "#b82038",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -48,7 +47,7 @@ export default function OpenGraphImage() {
                 height="34"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#f97316"
+                stroke="#fcf9f3"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -66,11 +65,12 @@ export default function OpenGraphImage() {
             <div
               style={{
                 display: "flex",
-                fontSize: "24px",
+                fontSize: "22px",
                 fontWeight: 700,
-                color: "#fb923c",
-                letterSpacing: "0.06em",
+                color: "#b82038",
+                letterSpacing: "0.08em",
                 textTransform: "uppercase",
+                fontFamily: "system-ui, -apple-system, sans-serif",
               }}
             >
               Free Party Game &amp; Timer
@@ -81,38 +81,41 @@ export default function OpenGraphImage() {
               display: "flex",
               padding: "10px 20px",
               borderRadius: "999px",
-              background: "rgba(249, 115, 22, 0.18)",
-              border: "1px solid rgba(249, 115, 22, 0.45)",
-              color: "#fdba74",
-              fontSize: "22px",
+              background: "rgba(184, 32, 56, 0.1)",
+              border: "1px solid rgba(184, 32, 56, 0.45)",
+              color: "#b82038",
+              fontSize: "20px",
               fontWeight: 700,
+              fontFamily: "system-ui, -apple-system, sans-serif",
             }}
           >
             {roundedCount}
           </div>
         </div>
 
-        {/* Center hero copy */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+        {/* Center hero copy with two-tone Bollywood Crimson highlight */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
           <div
             style={{
               display: "flex",
-              fontSize: "76px",
+              gap: "22px",
+              fontSize: "82px",
               fontWeight: 800,
               lineHeight: 1.05,
-              letterSpacing: "-0.03em",
-              color: "#ffffff",
+              letterSpacing: "-0.02em",
             }}
           >
-            Dumb Charades
+            <span style={{ color: "#1e1714" }}>Dumb</span>
+            <span style={{ color: "#b82038" }}>Charades</span>
           </div>
           <div
             style={{
               display: "flex",
-              fontSize: "32px",
-              lineHeight: 1.35,
-              color: "#cbd5e1",
+              fontSize: "30px",
+              lineHeight: 1.38,
+              color: "#574c45",
               maxWidth: "960px",
+              fontFamily: "system-ui, -apple-system, sans-serif",
             }}
           >
             Bollywood (Hindi), South Indian, Hollywood &amp; World Cinema — with word counts, multi-round play, and team scores.
@@ -120,27 +123,34 @@ export default function OpenGraphImage() {
         </div>
 
         {/* Bottom pills & host */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", gap: "14px" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            fontFamily: "system-ui, -apple-system, sans-serif",
+          }}
+        >
+          <div style={{ display: "flex", gap: "12px" }}>
             {["No Repeats", "Multi-Round", "Skip Limits", "Works Offline"].map((pill) => (
               <div
                 key={pill}
                 style={{
                   display: "flex",
                   padding: "10px 18px",
-                  borderRadius: "12px",
-                  background: "rgba(255, 255, 255, 0.06)",
-                  border: "1px solid rgba(255, 255, 255, 0.14)",
-                  fontSize: "21px",
+                  borderRadius: "999px",
+                  background: "#fcf9f3",
+                  border: "1px solid #d6c9b5",
+                  fontSize: "20px",
                   fontWeight: 600,
-                  color: "#e2e8f0",
+                  color: "#3d332d",
                 }}
               >
                 {pill}
               </div>
             ))}
           </div>
-          <div style={{ display: "flex", fontSize: "22px", fontWeight: 600, color: "#fb923c" }}>{displayHost}</div>
+          <div style={{ display: "flex", fontSize: "22px", fontWeight: 700, color: "#b82038" }}>{displayHost}</div>
         </div>
       </div>
     ),

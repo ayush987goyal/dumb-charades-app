@@ -125,10 +125,11 @@ export function GameSetup({
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 py-8 sm:py-12">
-      <Card className="w-full max-w-xl border border-border/80 bg-card/85 shadow-2xl shadow-black/40 rounded-2xl">
+      <Card className="w-full max-w-xl border border-border bg-card shadow-xl shadow-[#3b2a1e]/8 rounded-2xl">
         <CardHeader className="text-center space-y-2.5 px-6 pt-8 pb-5 sm:px-8 sm:pt-10 sm:pb-6">
-          <h1 className="font-display text-4xl sm:text-[2.75rem] font-bold tracking-tight leading-none text-foreground text-balance">
-            Dumb Charades
+          <h1 className="font-display text-4xl sm:text-[2.75rem] font-bold tracking-tight leading-none text-balance">
+            <span className="text-foreground">Dumb</span>{" "}
+            <span className="text-primary">Charades</span>
           </h1>
           <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
             Setup New Game

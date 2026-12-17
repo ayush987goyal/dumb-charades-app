@@ -124,7 +124,7 @@ export default async function MovieCategoryPage({
           </Button>
         </div>
 
-        <Card className="border border-border/80 bg-card/85 shadow-2xl shadow-black/40 rounded-2xl">
+        <Card className="border border-border bg-card shadow-xl shadow-[#3b2a1e]/8 rounded-2xl">
           <CardHeader className="space-y-3 p-6 sm:p-8">
             <div>
               <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary/10 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-soft">

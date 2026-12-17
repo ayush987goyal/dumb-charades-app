@@ -262,6 +262,10 @@ export function GamePlay({
 
   const remainingPercentage = config.timePerRound > 0 ? (timeRemaining / config.timePerRound) * 100 : 0
   const wordCount = currentMovie ? countWords(currentMovie) : 0
+  const titleWords = currentMovie ? currentMovie.trim().split(/\s+/) : []
+  const twoToneSplit = titleWords.length >= 4 ? titleWords.length - 2 : titleWords.length - 1
+  const titleLead = titleWords.length > 1 ? titleWords.slice(0, twoToneSplit).join(" ") : currentMovie
+  const titleAccent = titleWords.length > 1 ? titleWords.slice(twoToneSplit).join(" ") : null
 
   if (!currentMovie) {
     return (
@@ -273,11 +277,11 @@ export function GamePlay({
 
   return (
     <div className="min-h-screen flex items-center justify-center p-3 sm:p-4 py-6 sm:py-8">
-      <Card className="w-full max-w-xl border border-border/80 bg-card/85 shadow-2xl shadow-black/40 rounded-2xl">
+      <Card className="w-full max-w-xl border border-border bg-card shadow-xl shadow-[#3b2a1e]/8 rounded-2xl">
         <CardContent className="p-5 sm:p-8 space-y-5 sm:space-y-6">
           {/* Top Progress Bar & Centered Monospace Timer */}
           <div className="space-y-3 sm:space-y-4">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/80">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
                 className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
                   timeRemaining <= 10 ? "bg-destructive" : "bg-timer-bar"
@@ -298,7 +302,7 @@ export function GamePlay({
           </div>
 
           {/* Split Stats Row */}
-          <div className="flex items-center justify-between text-sm border-t border-border/50 pt-4">
+          <div className="flex items-center justify-between text-sm border-t border-border/70 pt-4">
             <div className="flex items-baseline gap-2">
               <span className="text-muted-foreground">
                 {config.maxSkips === null ? "Skipped" : "Skips Left"}
@@ -325,13 +329,19 @@ export function GamePlay({
             </div>
           </div>
 
-          {/* Cinema Marquee Movie Stage */}
-          <div className="rounded-2xl border border-border/75 bg-surface-2 px-4 py-9 sm:px-8 sm:py-14 text-center space-y-3 sm:space-y-4 shadow-inner">
+          {/* Two-Tone Cinema Poster Movie Stage */}
+          <div className="rounded-2xl border border-border/90 bg-surface-2 px-4 py-9 sm:px-8 sm:py-14 text-center space-y-3 sm:space-y-4">
             <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-muted-foreground">
               {wordCount} {wordCount === 1 ? "Word" : "Words"}
             </p>
-            <p className="font-display text-3xl sm:text-5xl font-bold text-marquee-title text-balance leading-[1.12] tracking-tight break-words">
-              {currentMovie}
+            <p className="font-display text-3xl sm:text-5xl font-bold text-balance leading-[1.12] tracking-tight break-words">
+              <span className="text-marquee-title">{titleLead}</span>
+              {titleAccent && (
+                <>
+                  {" "}
+                  <span className="text-primary">{titleAccent}</span>
+                </>
+              )}
             </p>
           </div>
 

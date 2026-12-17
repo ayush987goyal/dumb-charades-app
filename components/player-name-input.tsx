@@ -77,7 +77,7 @@ export function PlayerNameInput({
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 py-8">
-      <Card className="w-full max-w-md border border-border/80 bg-card/85 shadow-2xl shadow-black/40 rounded-2xl">
+      <Card className="w-full max-w-md border border-border bg-card shadow-xl shadow-[#3b2a1e]/8 rounded-2xl">
         <CardHeader className="text-center space-y-2.5 px-6 pt-8 pb-4 sm:px-8 sm:pt-9">
           {(currentRound > 1 || (turnNumberInRound && totalTurnsInRound)) && (
             <div className="flex justify-center">
@@ -107,8 +107,8 @@ export function PlayerNameInput({
             <div
               className={`text-center py-2.5 rounded-xl text-sm font-semibold tracking-wide border ${
                 effectiveTeam === "A"
-                  ? "bg-sky-500/10 text-sky-300 border-sky-400/35"
-                  : "bg-emerald-500/10 text-emerald-300 border-emerald-400/35"
+                  ? "bg-sky-700/10 text-sky-900 border-sky-700/30"
+                  : "bg-emerald-700/10 text-emerald-900 border-emerald-700/30"
               }`}
             >
               Team {effectiveTeam}
@@ -205,7 +205,7 @@ export function PlayerNameInput({
                       placeholder="Player name"
                       value={lateName}
                       onChange={(e) => setLateName(e.target.value)}
-                      className="h-10 rounded-lg bg-background/60 border-border/80 text-sm focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-ring/35"
+                      className="h-10 rounded-lg bg-card border-border/80 text-sm focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-ring/35"
                       autoFocus
                     />
                   </div>
@@ -249,7 +249,7 @@ export function PlayerNameInput({
                   placeholder="Your name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="h-12 rounded-xl bg-background/60 border-border/80 text-base px-4 focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-ring/35"
+                  className="h-12 rounded-xl bg-surface-2/60 border-border/80 text-base px-4 focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-ring/35"
                   autoFocus
                 />
               </div>

@@ -4,47 +4,47 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  color-scheme: dark;
-  /* Concept A — Cinema Marquee: warm obsidian surfaces, whisper-thin hairlines, WCAG AA burnt-terracotta primary */
-  --background: oklch(0.145 0.005 55);
-  --foreground: oklch(0.955 0.01 70);
-  --card: oklch(0.18 0.007 55);
-  --card-foreground: oklch(0.955 0.01 70);
-  --surface-2: oklch(0.205 0.008 55);
-  --popover: oklch(0.19 0.007 55);
-  --popover-foreground: oklch(0.955 0.01 70);
-  /* ~4.88:1 contrast with white text (WCAG AA compliant for 14-16px semibold labels) */
-  --primary: oklch(0.56 0.18 42);
-  --primary-foreground: oklch(0.99 0.005 70);
-  --primary-soft: oklch(0.76 0.115 58);
-  --marquee-title: oklch(0.96 0.015 75);
-  --timer-bar: oklch(0.84 0.03 65);
-  --secondary: oklch(0.74 0.12 150);
-  --secondary-foreground: oklch(0.145 0.005 55);
-  --muted: oklch(0.23 0.007 55);
-  --muted-foreground: oklch(0.67 0.014 65);
-  /* Subtle warm charcoal hover surface so outline/ghost buttons never flash solid orange */
-  --accent: oklch(0.245 0.009 55);
-  --accent-foreground: oklch(0.955 0.01 70);
-  --destructive: oklch(0.56 0.21 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.27 0.009 55);
-  --input: oklch(0.27 0.009 55);
-  --ring: oklch(0.64 0.17 45);
-  --chart-1: oklch(0.56 0.18 42);
-  --chart-2: oklch(0.74 0.12 150);
-  --chart-3: oklch(0.65 0.18 265);
-  --chart-4: oklch(0.72 0.14 75);
-  --chart-5: oklch(0.68 0.15 195);
+  color-scheme: light;
+  /* Bollywood Crimson — Warm vintage film poster paper, deep espresso ink, and theatrical crimson (WCAG AA+ 6.0:1) */
+  --background: #f1e8da;
+  --foreground: #1e1714;
+  --card: #fcf9f3;
+  --card-foreground: #1e1714;
+  --surface-2: #f4ece0;
+  --popover: #fcf9f3;
+  --popover-foreground: #1e1714;
+  /* 6.0:1 contrast with white text (WCAG AA+ compliant across all button sizes) */
+  --primary: #b82038;
+  --primary-foreground: #fffdfc;
+  --primary-soft: #b82038;
+  --marquee-title: #1e1714;
+  --timer-bar: #b82038;
+  --secondary: #18734a;
+  --secondary-foreground: #fffdfc;
+  --muted: #eae0d1;
+  --muted-foreground: #665b54;
+  /* Calm warm parchment hover surface */
+  --accent: #eae0d1;
+  --accent-foreground: #1e1714;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #ddd2c0;
+  --input: #d6c9b5;
+  --ring: #b82038;
+  --chart-1: #b82038;
+  --chart-2: #18734a;
+  --chart-3: #1e569b;
+  --chart-4: #b07212;
+  --chart-5: #0f6472;
   --radius: 0.75rem;
-  --sidebar: oklch(0.18 0.007 55);
-  --sidebar-foreground: oklch(0.955 0.01 70);
-  --sidebar-primary: oklch(0.56 0.18 42);
-  --sidebar-primary-foreground: oklch(0.99 0.005 70);
-  --sidebar-accent: oklch(0.245 0.009 55);
-  --sidebar-accent-foreground: oklch(0.955 0.01 70);
-  --sidebar-border: oklch(0.27 0.009 55);
-  --sidebar-ring: oklch(0.64 0.17 45);
+  --sidebar: #fcf9f3;
+  --sidebar-foreground: #1e1714;
+  --sidebar-primary: #b82038;
+  --sidebar-primary-foreground: #fffdfc;
+  --sidebar-accent: #eae0d1;
+  --sidebar-accent-foreground: #1e1714;
+  --sidebar-border: #ddd2c0;
+  --sidebar-ring: #b82038;
 }
 
 @theme inline {
@@ -99,6 +99,6 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
-    background-image: radial-gradient(ellipse 80% 50% at 50% -15%, oklch(0.24 0.04 45 / 0.22), transparent 65%);
+    background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(184, 32, 56, 0.065), transparent 65%);
   }
 }
