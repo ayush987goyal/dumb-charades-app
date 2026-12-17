@@ -2,7 +2,7 @@ import { MOVIES_BY_CATEGORY, type MovieCategory } from "./movies"
 import type { ActiveGameSession } from "./types"
 
 const MOVIES_HISTORY_KEY = "charades_completed_movies"
-const ACTIVE_SESSION_KEY = "charades_active_session_v1"
+const ACTIVE_SESSION_KEY = "charades_active_session_v2"
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000 // Expire abandoned sessions after 12 hours
 
 const VALID_CATEGORIES = new Set<string>(Object.keys(MOVIES_BY_CATEGORY))
@@ -56,21 +56,33 @@ export function clearMovieHistory(): void {
 function isValidSession(raw: unknown): raw is ActiveGameSession {
   if (!raw || typeof raw !== "object") return false
   const s = raw as Partial<ActiveGameSession>
-  if (s.version !== 1) return false
+  if (s.version !== 2) return false
   if (typeof s.savedAt !== "number" || Date.now() - s.savedAt > SESSION_TTL_MS) return false
   if (typeof s.screen !== "string" || !VALID_SCREENS.has(s.screen)) return false
   if (!s.gameConfig || typeof s.gameConfig !== "object") return false
   if (typeof s.gameConfig.timePerRound !== "number" || s.gameConfig.timePerRound <= 0) return false
   if (s.gameConfig.gameMode !== "team" && s.gameConfig.gameMode !== "individual") return false
+  if (s.gameConfig.maxSkips !== null && (typeof s.gameConfig.maxSkips !== "number" || s.gameConfig.maxSkips < 0)) {
+    return false
+  }
   if (!Array.isArray(s.gameConfig.categories) || s.gameConfig.categories.length === 0) return false
   if (!s.gameConfig.categories.every((c): c is MovieCategory => typeof c === "string" && VALID_CATEGORIES.has(c))) {
     return false
   }
   if (typeof s.playerName !== "string") return false
-  if (!Array.isArray(s.sessionPlayers)) return false
+  if (s.currentPlayerId !== null && typeof s.currentPlayerId !== "string") return false
+  if (!Array.isArray(s.roster) || !Array.isArray(s.turns) || !Array.isArray(s.roundQueue)) return false
+  if (typeof s.currentRound !== "number" || s.currentRound < 1) return false
+  if (typeof s.queueIndex !== "number" || s.queueIndex < 0) return false
   if (s.currentTeam !== "A" && s.currentTeam !== "B") return false
   if (s.screen === "results" && !s.gameResults) return false
   if (s.screen === "playing" && (!s.activeTurn || typeof s.activeTurn.endTimeMs !== "number")) return false
+  if (
+    !Array.isArray(s.sessionSeenMovieTitles) ||
+    !s.sessionSeenMovieTitles.every((t): t is string => typeof t === "string")
+  ) {
+    return false
+  }
   return true
 }
 
@@ -100,7 +112,7 @@ export function saveActiveSession(session: Omit<ActiveGameSession, "version" | "
   try {
     const payload: ActiveGameSession = {
       ...session,
-      version: 1,
+      version: 2,
       savedAt: Date.now(),
     }
     localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(payload))

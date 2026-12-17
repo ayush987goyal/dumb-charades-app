@@ -1,18 +1,42 @@
 import type { MovieCategory } from "./movies"
 
-export interface Player {
+export type TeamId = "A" | "B"
+
+export interface RosterPlayer {
+  id: string
   name: string
-  team?: "A" | "B"
+  team?: TeamId
+}
+
+export interface TurnRecord {
+  id: string
+  playerId: string
+  playerName: string
+  team?: TeamId
+  round: number
   score: number
   skipped: number
   total: number
   accuracy: number
 }
 
+export interface PlayerStanding {
+  id: string
+  name: string
+  team?: TeamId
+  score: number
+  skipped: number
+  total: number
+  accuracy: number
+  turnsPlayed: number
+}
+
 export interface GameConfig {
   timePerRound: number
   categories: MovieCategory[]
   gameMode: "individual" | "team"
+  // null = unlimited skips; 0 = no skips allowed; N = max N skips per turn
+  maxSkips: number | null
 }
 
 export type GameScreen = "setup" | "playerEntry" | "playing" | "results"
@@ -45,6 +69,7 @@ export interface ActiveTurnSnapshot {
 }
 
 export interface GameResultsSnapshot {
+  playerId: string
   score: number
   skipped: number
   total: number
@@ -52,24 +77,21 @@ export interface GameResultsSnapshot {
 }
 
 export interface ActiveGameSession {
-  version: 1
+  version: 2
   savedAt: number
   screen: Exclude<GameScreen, "setup">
   gameConfig: GameConfig
+  currentPlayerId: string | null
   playerName: string
-  sessionPlayers: Player[]
-  currentTeam: "A" | "B"
+  roster: RosterPlayer[]
+  turns: TurnRecord[]
+  currentTeam: TeamId
+  currentRound: number
+  roundQueue: RosterPlayer[]
+  queueIndex: number
   gameResults: GameResultsSnapshot | null
   activeTurn: ActiveTurnSnapshot | null
-}
-
-export interface GameState {
-  config: GameConfig
-  currentMovieIndex: number
-  score: number
-  skipped: number
-  timeRemaining: number
-  isPlaying: boolean
-  availableMovies: string[] // Now stores movie titles instead of IDs
-  usedMovies: string[] // Now stores movie titles instead of IDs
+  // Movies shown (guessed, skipped, or timed out) earlier in this multi-round game session;
+  // kept out of the deck for the rest of this game and reset on New Game / Play Again.
+  sessionSeenMovieTitles: string[]
 }

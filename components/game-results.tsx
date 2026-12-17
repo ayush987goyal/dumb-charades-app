@@ -3,33 +3,65 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Trophy, SkipForward, Film, RotateCcw, UserPlus, ChevronDown, ChevronUp, Check, Clock } from "lucide-react"
-import type { Player, RoundMovieEntry } from "@/lib/types"
+import {
+  Trophy,
+  SkipForward,
+  Film,
+  RotateCcw,
+  UserPlus,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  Clock,
+  Repeat,
+  ArrowRight,
+} from "lucide-react"
+import type { PlayerStanding, RosterPlayer, RoundMovieEntry, TeamId } from "@/lib/types"
 import { triggerHaptic } from "@/lib/haptics"
 
 interface GameResultsProps {
+  currentPlayerId: string | null
   playerName: string
   score: number
   skipped: number
   total: number
   roundMovies: RoundMovieEntry[]
-  allPlayers: Player[]
+  standings: PlayerStanding[]
+  teamScores: Record<TeamId, number> | null
   gameMode: "individual" | "team"
+  currentRound: number
+  rosterCount: number
+  isDiscoveryRound: boolean
+  canStartRound2: boolean
+  isRoundComplete: boolean
+  nextScheduledPlayer?: RosterPlayer | null
   onToggleMovie: (index: number) => void
   onNextPlayer: () => void
+  onStartNextRound: () => void
+  onPlayAgainSamePlayers: () => void
   onNewGame: () => void
 }
 
 export function GameResults({
+  currentPlayerId,
   playerName,
   score,
   skipped,
   total,
   roundMovies,
-  allPlayers,
+  standings,
+  teamScores,
   gameMode,
+  currentRound,
+  rosterCount,
+  isDiscoveryRound,
+  canStartRound2,
+  isRoundComplete,
+  nextScheduledPlayer,
   onToggleMovie,
   onNextPlayer,
+  onStartNextRound,
+  onPlayAgainSamePlayers,
   onNewGame,
 }: GameResultsProps) {
   const [isRecapOpen, setIsRecapOpen] = useState(false)
@@ -42,26 +74,23 @@ export function GameResults({
     return "Keep Practicing!"
   }
 
-  const sortedPlayers = [...allPlayers].sort((a, b) => b.score - a.score)
-
-  const teamScores =
-    gameMode === "team"
-      ? {
-          A: allPlayers.filter((p) => p.team === "A").reduce((sum, p) => sum + p.score, 0),
-          B: allPlayers.filter((p) => p.team === "B").reduce((sum, p) => sum + p.score, 0),
-        }
-      : null
-
   return (
     <div className="min-h-screen flex items-center justify-center p-4 py-8">
       <Card className="w-full max-w-2xl border-2">
         <CardHeader className="text-center space-y-2">
-          <div className="flex justify-center mb-2">
+          <div className="flex justify-center mb-1">
             <div className="rounded-full bg-primary/10 p-4">
               <Trophy className="h-12 w-12 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-3xl md:text-4xl font-bold text-balance">{playerName}'s Results</CardTitle>
+          {(currentRound > 1 || isRoundComplete) && (
+            <div className="flex justify-center">
+              <span className="inline-flex items-center rounded-full bg-primary/15 px-3 py-0.5 text-xs font-semibold text-primary">
+                {isRoundComplete ? `Round ${currentRound} Complete!` : `Round ${currentRound}`}
+              </span>
+            </div>
+          )}
+          <CardTitle className="text-3xl md:text-4xl font-bold text-balance">{playerName}&apos;s Results</CardTitle>
           <CardDescription className="text-lg md:text-xl">{getMessage()}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -159,7 +188,7 @@ export function GameResults({
           )}
 
           {/* Team Leaderboard for team mode */}
-          {gameMode === "team" && teamScores && allPlayers.length > 0 && (
+          {gameMode === "team" && teamScores && standings.length > 0 && (
             <div className="bg-card rounded-xl p-4 md:p-6 border">
               <h3 className="text-lg font-semibold mb-4 text-center">Team Scores</h3>
               <div className="grid grid-cols-2 gap-4">
@@ -193,22 +222,22 @@ export function GameResults({
             </div>
           )}
 
-          {sortedPlayers.length > 0 && (
+          {standings.length > 0 && (
             <div className="bg-card rounded-xl p-4 md:p-6 border">
               <h3 className="text-lg font-semibold mb-4 text-center">
                 {gameMode === "team" ? "Player Scores" : "Game Leaderboard"}
               </h3>
               <div className="space-y-2">
-                {sortedPlayers.map((player, index) => (
+                {standings.map((player, index) => (
                   <div
-                    key={index}
+                    key={player.id}
                     className={`flex items-center justify-between p-3 rounded-lg ${
-                      player.name === playerName ? "bg-primary/10 border border-primary/20" : "bg-muted/50"
+                      player.id === currentPlayerId ? "bg-primary/10 border border-primary/20" : "bg-muted/50"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
+                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${
                           gameMode === "individual"
                             ? index === 0
                               ? "bg-yellow-500 text-yellow-950"
@@ -227,7 +256,8 @@ export function GameResults({
                       <div>
                         <p className="font-semibold text-sm md:text-base break-words">{player.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {player.total} movies • {player.accuracy}% accuracy
+                          {player.total} {player.total === 1 ? "movie" : "movies"} • {player.accuracy}% accuracy
+                          {player.turnsPlayed > 1 ? ` • ${player.turnsPlayed} turns` : ""}
                         </p>
                       </div>
                     </div>
@@ -243,10 +273,62 @@ export function GameResults({
 
           {/* Action Buttons */}
           <div className="space-y-3">
-            <Button size="lg" onClick={onNextPlayer} className="w-full h-12 md:h-14 text-sm md:text-base gap-2">
-              <UserPlus className="h-4 w-4 md:h-5 md:w-5" />
-              Next Player
-            </Button>
+            {isDiscoveryRound ? (
+              <>
+                <Button size="lg" onClick={onNextPlayer} className="w-full h-12 md:h-14 text-sm md:text-base gap-2">
+                  <UserPlus className="h-4 w-4 md:h-5 md:w-5" />
+                  Next Player
+                </Button>
+                {canStartRound2 && (
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    onClick={() => {
+                      triggerHaptic("start")
+                      onStartNextRound()
+                    }}
+                    className="w-full h-12 md:h-14 text-sm md:text-base gap-2"
+                  >
+                    <Repeat className="h-4 w-4 md:h-5 md:w-5" />
+                    Start Round 2 ({rosterCount} players)
+                  </Button>
+                )}
+              </>
+            ) : isRoundComplete ? (
+              <>
+                <Button
+                  size="lg"
+                  onClick={() => {
+                    triggerHaptic("start")
+                    onStartNextRound()
+                  }}
+                  className="w-full h-12 md:h-14 text-sm md:text-base gap-2"
+                >
+                  <Repeat className="h-4 w-4 md:h-5 md:w-5" />
+                  Start Round {currentRound + 1}
+                </Button>
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => {
+                    triggerHaptic("light")
+                    onPlayAgainSamePlayers()
+                  }}
+                  className="w-full h-12 md:h-14 text-sm md:text-base gap-2"
+                >
+                  <RotateCcw className="h-4 w-4 md:h-5 md:w-5" />
+                  Play Again (Same Players)
+                </Button>
+              </>
+            ) : (
+              <Button size="lg" onClick={onNextPlayer} className="w-full h-12 md:h-14 text-sm md:text-base gap-2">
+                <ArrowRight className="h-4 w-4 md:h-5 md:w-5" />
+                {nextScheduledPlayer
+                  ? `Next: ${nextScheduledPlayer.name}${nextScheduledPlayer.team ? ` (Team ${nextScheduledPlayer.team})` : ""}`
+                  : "Next Player"}
+              </Button>
+            )}
+
             <Button
               size="lg"
               variant="outline"
