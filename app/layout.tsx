@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next"
 import { Fraunces, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import { ServiceWorkerRegister } from "@/components/service-worker-register"
+import { PwaInstallProvider } from "@/components/pwa-install-provider"
 import { SITE_URL } from "@/lib/site"
 import "./globals.css"
 
@@ -124,7 +125,12 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        {children}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__deferredInstallPrompt=e;});`,
+          }}
+        />
+        <PwaInstallProvider>{children}</PwaInstallProvider>
         <ServiceWorkerRegister />
         <Analytics />
       </body>

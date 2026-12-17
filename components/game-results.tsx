@@ -14,10 +14,13 @@ import {
   ArrowRight,
   Share2,
   SkipForward,
+  Download,
+  X,
 } from "lucide-react"
 import type { PlayerStanding, RosterPlayer, RoundMovieEntry, TeamId } from "@/lib/types"
 import { triggerHaptic } from "@/lib/haptics"
 import { buildShareText, shareOrCopyText } from "@/lib/share"
+import { usePwaInstall } from "@/components/pwa-install-provider"
 
 interface GameResultsProps {
   currentPlayerId: string | null
@@ -64,6 +67,7 @@ export function GameResults({
   onPlayAgainSamePlayers,
   onNewGame,
 }: GameResultsProps) {
+  const { canInstall, isPrompting, resultsDismissed, triggerInstall, dismissResultsPrompt } = usePwaInstall()
   const [isRecapOpen, setIsRecapOpen] = useState(false)
   const [shareStatus, setShareStatus] = useState<"idle" | "copied" | "shared">("idle")
   const accuracy = total > 0 ? Math.round((score / total) * 100) : 0
@@ -380,6 +384,40 @@ export function GameResults({
                 New Game
               </Button>
             </div>
+
+            {canInstall && !resultsDismissed && (
+              <div className="pt-2">
+                <div className="rounded-xl border border-border/75 bg-surface-2/90 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Download className="h-4 w-4 flex-shrink-0 text-primary" />
+                    <p className="text-xs text-muted-foreground leading-snug">
+                      Install for instant offline play
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isPrompting}
+                      onClick={triggerInstall}
+                      className="h-8 rounded-lg px-3 text-xs font-semibold"
+                    >
+                      Install
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Dismiss install prompt"
+                      onClick={dismissResultsPrompt}
+                      className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

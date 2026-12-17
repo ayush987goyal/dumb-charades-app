@@ -27,6 +27,7 @@ import {
   Clapperboard,
   Trophy,
   History,
+  Download,
 } from "lucide-react"
 import { type MovieCategory, CATEGORY_LABELS, MOVIES_BY_CATEGORY } from "@/lib/movies"
 import { MOVIE_CATEGORY_PAGES } from "@/lib/site"
@@ -34,6 +35,7 @@ import type { ActiveGameSession, GameConfig } from "@/lib/types"
 import { getTeamScores } from "@/lib/rounds"
 import { clearMovieHistory, getCompletedMovies } from "@/lib/storage"
 import { triggerHaptic } from "@/lib/haptics"
+import { usePwaInstall } from "@/components/pwa-install-provider"
 
 interface GameSetupProps {
   onStartGame: (config: GameConfig) => void
@@ -86,6 +88,7 @@ export function GameSetup({
   onResumeSession,
   onDiscardSession,
 }: GameSetupProps) {
+  const { canInstall, isPrompting, triggerInstall } = usePwaInstall()
   const [timePerRound, setTimePerRound] = useState(120)
   const [maxSkips, setMaxSkips] = useState<number | null>(null)
   const [selectedCategories, setSelectedCategories] = useState<MovieCategory[]>(["bollywood"])
@@ -503,6 +506,33 @@ export function GameSetup({
               </div>
             </div>
           </details>
+
+          {/* Quiet PWA Install Row — shown only when installable and not already in standalone mode */}
+          {canInstall && (
+            <div className="pt-5 border-t border-border/60">
+              <div className="rounded-xl border border-border/75 bg-surface-2 px-4 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
+                    <Download className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground leading-tight">Install App</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Play fullscreen &amp; offline anytime</p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isPrompting}
+                  onClick={triggerInstall}
+                  className="h-9 flex-shrink-0 rounded-lg border-primary/45 bg-primary/10 px-3.5 text-xs font-semibold text-primary hover:bg-primary/18 hover:text-primary"
+                >
+                  Install
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Footer credit with GitHub link and crawlable category list links */}
           <div className="text-center pt-5 border-t border-border/50 space-y-2.5">
