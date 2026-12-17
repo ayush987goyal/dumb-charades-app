@@ -19,10 +19,10 @@ export const MOVIE_CATEGORY_PAGES: MovieCategoryPageConfig[] = [
     slug: "bollywood",
     category: "bollywood",
     shortLabel: "Bollywood",
-    title: "Bollywood Dumb Charades Movies List (Hindi & Damsharas)",
+    title: "Bollywood Dumb Charades Movies (Hindi)",
     heading: "Bollywood Dumb Charades Movies",
     description:
-      "Browse hundreds of actable Bollywood (Hindi) movies for Dumb Charades (Damsharas), filter by word count from 1-word classics to tricky 4+ word titles, or jump straight into a timed party game.",
+      "Browse hundreds of actable Bollywood (Hindi) movies for Dumb Charades (Damsharas), filter by word count, or jump into a free timed party game.",
     intro:
       "Hand-picked Hindi and Bollywood films curated specifically for Dumb Charades (Damsharas)—from iconic classics and family favorites to hilarious multi-word titles that stump the opposing team.",
     keywords: [
@@ -50,10 +50,10 @@ export const MOVIE_CATEGORY_PAGES: MovieCategoryPageConfig[] = [
     slug: "south-indian",
     category: "southindian",
     shortLabel: "South Indian",
-    title: "South Indian Dumb Charades Movies (Telugu, Tamil, Malayalam & Kannada)",
+    title: "South Indian Dumb Charades Movies",
     heading: "South Indian Dumb Charades Movies",
     description:
-      "Explore top Telugu (Tollywood), Tamil (Kollywood), Malayalam, and Kannada movies for Dumb Charades with word-count filters and an instant online party timer.",
+      "Explore Telugu (Tollywood), Tamil, Malayalam & Kannada movies for Dumb Charades with word-count filters and an instant online party timer.",
     intro:
       "Pan-Indian blockbusters, cult thrillers, and crowd-favorite Telugu, Tamil, Malayalam, and Kannada titles—curated for fast-paced Dumb Charades rounds with friends and family.",
     keywords: [
@@ -81,10 +81,10 @@ export const MOVIE_CATEGORY_PAGES: MovieCategoryPageConfig[] = [
     slug: "hollywood",
     category: "hollywood",
     shortLabel: "Hollywood",
-    title: "Hollywood Dumb Charades Movies List (English Party Game)",
+    title: "Hollywood Dumb Charades Movies List",
     heading: "Hollywood Dumb Charades Movies",
     description:
-      "Discover hundreds of fun English and Hollywood movies for Dumb Charades and Charades night, filterable by word count with a free built-in timer and team scoreboard.",
+      "Discover fun English and Hollywood movies for Dumb Charades night, filterable by word count with a free built-in timer and team scoreboard.",
     intro:
       "Blockbusters, animated favorites, sci-fi classics, and clever English titles picked for maximum acting fun—whether you're playing with movie buffs or casual party groups.",
     keywords: [
@@ -111,10 +111,10 @@ export const MOVIE_CATEGORY_PAGES: MovieCategoryPageConfig[] = [
     slug: "world-cinema",
     category: "world",
     shortLabel: "World Cinema",
-    title: "World Cinema Dumb Charades Movies (Korean, Japanese Anime & Global)",
+    title: "World Cinema Dumb Charades Movies",
     heading: "World Cinema Dumb Charades Movies",
     description:
-      "Play Dumb Charades with acclaimed World Cinema hits—Korean thrillers, Studio Ghibli & Japanese anime, British, European, and international films—with word-count filters and timer.",
+      "Play Dumb Charades with Korean thrillers, Studio Ghibli & anime, European, and global hits—complete with word-count filters and party timer.",
     intro:
       "Acclaimed global hits from Korean cinema, Japanese anime, Studio Ghibli, and European classics—perfect for film lovers looking for a fresh Dumb Charades challenge.",
     keywords: [
