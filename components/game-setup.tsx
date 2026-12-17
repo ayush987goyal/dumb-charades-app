@@ -35,11 +35,13 @@ import {
   Minus,
   Plus,
 } from "lucide-react"
-import { type MovieCategory, CATEGORY_LABELS } from "@/lib/movies"
+import { type MovieCategory, CATEGORY_LABELS, MOVIES_BY_CATEGORY } from "@/lib/movies"
+import { MOVIE_CATEGORY_PAGES } from "@/lib/site"
 import type { ActiveGameSession, GameConfig } from "@/lib/types"
 import { getTeamScores } from "@/lib/rounds"
 import { clearMovieHistory, getCompletedMovies } from "@/lib/storage"
 import { triggerHaptic } from "@/lib/haptics"
+import Link from "next/link"
 
 interface GameSetupProps {
   onStartGame: (config: GameConfig) => void
@@ -102,6 +104,11 @@ export function GameSetup({
 
   useEffect(() => {
     setCompletedCount(getCompletedMovies().length)
+    const params = new URLSearchParams(window.location.search)
+    const requestedCategory = params.get("category")
+    if (requestedCategory && Object.prototype.hasOwnProperty.call(MOVIES_BY_CATEGORY, requestedCategory)) {
+      setSelectedCategories([requestedCategory as MovieCategory])
+    }
   }, [])
 
   const handleCategoryToggle = (category: MovieCategory) => {
@@ -489,12 +496,24 @@ export function GameSetup({
             )}
           </div>
 
-          {/* Footer credit with GitHub link and crawlable category summary */}
-          <div className="text-center pt-4 border-t border-border/50 space-y-2">
+          {/* Footer credit with GitHub link and crawlable category list links */}
+          <div className="text-center pt-4 border-t border-border/50 space-y-2.5">
             <p className="text-xs text-muted-foreground">
-              Free online Dumb Charades movie generator featuring 1,000+ actable Bollywood (Hindi), Hollywood, South Indian
-              (Telugu, Tamil, Malayalam, Kannada), and World Cinema (Korean, Japanese, British, European and more) movies with word counts and team timer.
+              Free online Dumb Charades (Damsharas) movie generator featuring 1,100+ actable Bollywood (Hindi),
+              Hollywood, South Indian (Telugu, Tamil, Malayalam, Kannada), and World Cinema movies with word counts and
+              team timer.
             </p>
+            <nav aria-label="Movie lists" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span>Browse lists:</span>
+              {MOVIE_CATEGORY_PAGES.map((page, idx) => (
+                <span key={page.slug} className="inline-flex items-center gap-2">
+                  {idx > 0 && <span aria-hidden="true">·</span>}
+                  <Link href={`/movies/${page.slug}`} className="font-medium text-primary/90 hover:text-primary hover:underline">
+                    {page.shortLabel}
+                  </Link>
+                </span>
+              ))}
+            </nav>
             <p className="text-sm text-muted-foreground">
               Made with <span className="text-red-500 inline-block animate-pulse">♥</span> by{" "}
               <a

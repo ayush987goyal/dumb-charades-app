@@ -15,9 +15,11 @@ import {
   Clock,
   Repeat,
   ArrowRight,
+  Share2,
 } from "lucide-react"
 import type { PlayerStanding, RosterPlayer, RoundMovieEntry, TeamId } from "@/lib/types"
 import { triggerHaptic } from "@/lib/haptics"
+import { buildShareText, shareOrCopyText } from "@/lib/share"
 
 interface GameResultsProps {
   currentPlayerId: string | null
@@ -65,7 +67,26 @@ export function GameResults({
   onNewGame,
 }: GameResultsProps) {
   const [isRecapOpen, setIsRecapOpen] = useState(false)
+  const [shareStatus, setShareStatus] = useState<"idle" | "copied" | "shared">("idle")
   const accuracy = total > 0 ? Math.round((score / total) * 100) : 0
+
+  const handleShare = async () => {
+    triggerHaptic("light")
+    const shareText = buildShareText({
+      gameMode,
+      currentRound,
+      teamScores,
+      standings,
+      playerName,
+      score,
+      accuracy,
+    })
+    const outcome = await shareOrCopyText(shareText)
+    if (outcome === "copied" || outcome === "shared") {
+      setShareStatus(outcome)
+      setTimeout(() => setShareStatus("idle"), 2500)
+    }
+  }
 
   const getMessage = () => {
     if (accuracy >= 80) return "Outstanding Performance!"
@@ -329,15 +350,37 @@ export function GameResults({
               </Button>
             )}
 
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={onNewGame}
-              className="w-full h-12 md:h-14 text-sm md:text-base gap-2 bg-transparent"
-            >
-              <RotateCcw className="h-4 w-4 md:h-5 md:w-5" />
-              New Game
-            </Button>
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                onClick={handleShare}
+                className="w-full h-12 md:h-14 text-sm md:text-base gap-2 bg-transparent"
+              >
+                {shareStatus === "idle" ? (
+                  <>
+                    <Share2 className="h-4 w-4 md:h-5 md:w-5" />
+                    Share Score
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-4 w-4 md:h-5 md:w-5 text-secondary" />
+                    {shareStatus === "copied" ? "Copied!" : "Shared!"}
+                  </>
+                )}
+              </Button>
+
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={onNewGame}
+                className="w-full h-12 md:h-14 text-sm md:text-base gap-2 bg-transparent"
+              >
+                <RotateCcw className="h-4 w-4 md:h-5 md:w-5" />
+                New Game
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
