@@ -12,11 +12,11 @@ const _geistMono = Geist_Mono({ subsets: ["latin"] })
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Dumb Charades Movie Generator (Damsharas) - 1,100+ Bollywood, Hollywood & South Indian Movies",
-    template: "%s | Dumb Charades Movie Generator",
+    default: "Dumb Charades (Damsharas) – Free Bollywood Movie Generator",
+    template: "%s | Play Dumb Charades",
   },
   description:
-    "Free online Dumb Charades (Damsharas) movie generator and party timer with 1,100+ actable Bollywood (Hindi), Hollywood, South Indian, and World Cinema movies. Built-in word counts, multi-round play, skip limits, team scoreboard, and no-repeat history.",
+    "Play Dumb Charades (Damsharas) free online with 1,100+ Bollywood, South Indian, Hollywood & World movies, word counts, party timer, and team scoreboard.",
   keywords: [
     "dumb charades",
     "damsharas",
@@ -46,16 +46,16 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     url: SITE_URL,
-    siteName: "Dumb Charades Movie Generator",
-    title: "Dumb Charades Movie Generator - 1,100+ Bollywood & Global Movies",
+    siteName: "Play Dumb Charades",
+    title: "Dumb Charades (Damsharas) – Free Bollywood Movie Generator",
     description:
-      "Play Dumb Charades (Damsharas) with 1,100+ hand-picked actable Bollywood, Hollywood, South Indian, and World Cinema movies. Includes word counts, multi-round play, round timer, and team scores.",
+      "Play Dumb Charades free online with 1,100+ actable Bollywood, South Indian, Hollywood & World movies, word counts, round timer, and team scores.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Dumb Charades Movie Generator - 1,100+ Bollywood & Global Movies",
+    title: "Dumb Charades (Damsharas) – Free Bollywood Movie Generator",
     description:
-      "Free online Dumb Charades (Damsharas) movie generator with 1,100+ actable Bollywood, Hollywood & South Indian movies, word count badges, and round timer.",
+      "Play Dumb Charades free online with 1,100+ actable Bollywood, South Indian, Hollywood & World movies, word counts, round timer, and team scores.",
   },
   icons: {
     icon: [

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import {
   AlertDialog,
@@ -28,7 +28,6 @@ import {
   Trophy,
   History,
   ChevronDown,
-  ChevronUp,
   Play,
   X,
   SkipForward,
@@ -100,7 +99,6 @@ export function GameSetup({
   const [gameMode, setGameMode] = useState<"individual" | "team">("team")
   // Start at 0 and read localStorage after mount, so the server and first client render match.
   const [completedCount, setCompletedCount] = useState(0)
-  const [isInstructionsOpen, setIsInstructionsOpen] = useState(false)
 
   useEffect(() => {
     setCompletedCount(getCompletedMovies().length)
@@ -146,7 +144,7 @@ export function GameSetup({
               <Film className="h-10 w-10 sm:h-12 sm:w-12 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-3xl sm:text-4xl font-bold text-balance">Dumb Charades</CardTitle>
+          <h1 className="leading-none text-3xl sm:text-4xl font-bold text-balance">Dumb Charades</h1>
           <CardDescription className="text-base sm:text-lg">Configure game settings for all players</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6 sm:space-y-8 p-4 sm:p-6">
@@ -393,108 +391,99 @@ export function GameSetup({
             Continue to Player Entry
           </Button>
 
-          {/* Instructions section */}
-          <div className="space-y-3 pt-6 border-t-2 border-primary/10">
-            <button
-              onClick={() => setIsInstructionsOpen(!isInstructionsOpen)}
-              className="w-full flex items-center justify-between gap-2 p-3 rounded-lg hover:bg-accent transition-colors cursor-pointer"
-            >
+          {/* Instructions section (native <details> keeps copy in initial HTML for crawlers while collapsed by default) */}
+          <details className="group pt-6 border-t-2 border-primary/10">
+            <summary className="w-full flex items-center justify-between gap-2 p-3 rounded-lg hover:bg-accent transition-colors cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <div className="flex items-center gap-2">
                 <div className="rounded-lg bg-primary/10 p-2">
                   <Info className="h-5 w-5 text-primary flex-shrink-0" />
                 </div>
-                <h3 className="text-lg sm:text-xl font-bold">How to Play</h3>
+                <h2 className="text-lg sm:text-xl font-bold">How to Play</h2>
               </div>
-              {isInstructionsOpen ? (
-                <ChevronUp className="h-5 w-5 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="h-5 w-5 text-muted-foreground" />
-              )}
-            </button>
+              <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+            </summary>
 
-            {isInstructionsOpen && (
-              <div className="grid gap-4 pt-2">
-                <div className="flex gap-3 p-3">
-                  <div className="flex-shrink-0">
-                    <div className="rounded-full bg-primary/10 p-2">
-                      <Settings className="h-4 w-4 text-primary" />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="font-semibold text-sm sm:text-base text-foreground">Game Setup (One Time)</h4>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      Configure the game mode, time per round, and movie categories. These settings apply to all
-                      players.
-                    </p>
+            <div className="grid gap-4 pt-5">
+              <div className="flex gap-3 p-3">
+                <div className="flex-shrink-0">
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <Settings className="h-4 w-4 text-primary" />
                   </div>
                 </div>
-
-                <div className="flex gap-3 p-3">
-                  <div className="flex-shrink-0">
-                    <div className="rounded-full bg-secondary/10 p-2">
-                      <UserCircle className="h-4 w-4 text-secondary" />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="font-semibold text-sm sm:text-base text-foreground">Player Turns</h4>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      Each player enters their name before their turn. In team mode, players alternate between Team A
-                      and Team B. The timer starts immediately after clicking Begin. You'll hear a warning sound at 10
-                      seconds remaining and a final sound when time is up.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 p-3">
-                  <div className="flex-shrink-0">
-                    <div className="rounded-full bg-primary/10 p-2">
-                      <Clapperboard className="h-4 w-4 text-primary" />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="font-semibold text-sm sm:text-base text-foreground">Acting Out Movies</h4>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      Act out the movie shown without speaking. Your team tries to guess it. Click{" "}
-                      <strong className="text-foreground">Got It</strong> when guessed correctly (1 point) or{" "}
-                      <strong className="text-foreground">Skip</strong> to pass (no points). Completed movies won't
-                      repeat.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 p-3">
-                  <div className="flex-shrink-0">
-                    <div className="rounded-full bg-secondary/10 p-2">
-                      <Trophy className="h-4 w-4 text-secondary" />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="font-semibold text-sm sm:text-base text-foreground">Scoring & Results</h4>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      After time runs out, see your score, accuracy, and team standings. Pass the device to the next
-                      player by clicking <strong className="text-foreground">Next Player</strong>.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 p-3">
-                  <div className="flex-shrink-0">
-                    <div className="rounded-full bg-primary/10 p-2">
-                      <History className="h-4 w-4 text-primary" />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="font-semibold text-sm sm:text-base text-foreground">Movie History</h4>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      Completed movies are remembered across games. Use{" "}
-                      <strong className="text-foreground">Clear History</strong> to reset and allow previously guessed
-                      movies to appear again.
-                    </p>
-                  </div>
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-sm sm:text-base text-foreground">Game Setup (One Time)</h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    Configure the game mode, time per round, and movie categories. These settings apply to all
+                    players.
+                  </p>
                 </div>
               </div>
-            )}
-          </div>
+
+              <div className="flex gap-3 p-3">
+                <div className="flex-shrink-0">
+                  <div className="rounded-full bg-secondary/10 p-2">
+                    <UserCircle className="h-4 w-4 text-secondary" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-sm sm:text-base text-foreground">Player Turns</h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    Each player enters their name before their turn. In team mode, players alternate between Team A
+                    and Team B. The timer starts immediately after clicking Begin. You&apos;ll hear a warning sound at 10
+                    seconds remaining and a final sound when time is up.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 p-3">
+                <div className="flex-shrink-0">
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <Clapperboard className="h-4 w-4 text-primary" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-sm sm:text-base text-foreground">Acting Out Movies</h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    Act out the movie shown without speaking. Your team tries to guess it. Click{" "}
+                    <strong className="text-foreground">Got It</strong> when guessed correctly (1 point) or{" "}
+                    <strong className="text-foreground">Skip</strong> to pass (no points). Completed movies won&apos;t
+                    repeat.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 p-3">
+                <div className="flex-shrink-0">
+                  <div className="rounded-full bg-secondary/10 p-2">
+                    <Trophy className="h-4 w-4 text-secondary" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-sm sm:text-base text-foreground">Scoring &amp; Results</h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    After time runs out, see your score, accuracy, and team standings. Pass the device to the next
+                    player by clicking <strong className="text-foreground">Next Player</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 p-3">
+                <div className="flex-shrink-0">
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <History className="h-4 w-4 text-primary" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-sm sm:text-base text-foreground">Movie History</h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    Completed movies are remembered across games. Use{" "}
+                    <strong className="text-foreground">Clear History</strong> to reset and allow previously guessed
+                    movies to appear again.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </details>
 
           {/* Footer credit with GitHub link and crawlable category list links */}
           <div className="text-center pt-4 border-t border-border/50 space-y-2.5">
