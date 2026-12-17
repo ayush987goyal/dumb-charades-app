@@ -4,7 +4,7 @@
 // - /_next/static/* (content-hashed immutable chunks & self-hosted fonts): Cache-First with bounded pruning.
 // - Audio (.mp3), icons & manifest: Precached + Stale-While-Revalidate, with offline Range-request support for Safari/iOS.
 
-const CACHE_VERSION = "v1"
+const CACHE_VERSION = "v2"
 const PAGES_CACHE = `charades-pages-${CACHE_VERSION}`
 // Unversioned because /_next/static/* files are content-hashed; keeps open tabs' lazy chunks intact across CACHE_VERSION bumps.
 const STATIC_CACHE = "charades-static"

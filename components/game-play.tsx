@@ -3,8 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
-import { SkipForward, Check, Trophy, Undo2 } from "lucide-react"
+import { Undo2 } from "lucide-react"
 import type { ActiveTurnSnapshot, GameConfig, RoundMovieEntry, TurnAction } from "@/lib/types"
 import { getMoviesByCategories, getRandomMovie } from "@/lib/movies"
 import { selectNextMoviePool } from "@/lib/rounds"
@@ -261,88 +260,100 @@ export function GamePlay({
     return `${mins}:${secs.toString().padStart(2, "0")}`
   }
 
-  const progressPercentage = ((config.timePerRound - timeRemaining) / config.timePerRound) * 100
+  const remainingPercentage = config.timePerRound > 0 ? (timeRemaining / config.timePerRound) * 100 : 0
   const wordCount = currentMovie ? countWords(currentMovie) : 0
+  const titleWords = currentMovie ? currentMovie.trim().split(/\s+/) : []
+  const twoToneSplit = titleWords.length >= 4 ? titleWords.length - 2 : titleWords.length - 1
+  const titleLead = titleWords.length > 1 ? titleWords.slice(0, twoToneSplit).join(" ") : currentMovie
+  const titleAccent = titleWords.length > 1 ? titleWords.slice(twoToneSplit).join(" ") : null
 
   if (!currentMovie) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-xl">Loading movies...</p>
+        <p className="text-base text-muted-foreground">Loading movies...</p>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-3 sm:p-4">
-      <Card className="w-full max-w-3xl border-2">
-        <CardContent className="p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-6 md:space-y-8">
-          {/* Timer Section */}
-          <div className="space-y-2 sm:space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-medium text-muted-foreground">Time Remaining</span>
+    <div className="min-h-screen flex items-center justify-center p-3 sm:p-4 py-6 sm:py-8">
+      <Card className="w-full max-w-xl border border-border bg-card shadow-xl shadow-[#3b2a1e]/8 rounded-2xl">
+        <CardContent className="p-5 sm:p-8 space-y-5 sm:space-y-6">
+          {/* Top Progress Bar & Centered Monospace Timer */}
+          <div className="space-y-3 sm:space-y-4">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
+                  timeRemaining <= 10 ? "bg-destructive" : "bg-timer-bar"
+                }`}
+                style={{ width: `${Math.max(0, Math.min(100, remainingPercentage))}%` }}
+              />
+            </div>
+
+            <div className="text-center">
               <span
-                className={`text-2xl sm:text-3xl font-bold tabular-nums ${
+                className={`font-mono text-5xl sm:text-6xl font-bold tracking-tight tabular-nums leading-none ${
                   timeRemaining <= 10 ? "text-destructive animate-pulse" : "text-foreground"
                 }`}
               >
                 {formatTime(timeRemaining)}
               </span>
             </div>
-            <Progress value={progressPercentage} className="h-2 sm:h-3" />
           </div>
 
-          {/* Score Display */}
-          <div className="flex justify-center gap-6 sm:gap-8">
-            <div className="flex items-center gap-2">
-              <SkipForward className="h-5 w-5 sm:h-6 sm:w-6 text-muted-foreground flex-shrink-0" />
-              <div className="text-left">
-                <p className="text-xs sm:text-sm text-muted-foreground">
-                  {config.maxSkips === null ? "Skipped" : "Skips Left"}
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold tabular-nums">
-                  {config.maxSkips === null ? (
-                    skipped
-                  ) : (
-                    <>
-                      <span className={skipsRemaining === 0 ? "text-muted-foreground" : ""}>{skipsRemaining}</span>
-                      <span className="text-base sm:text-lg font-medium text-muted-foreground">
-                        {" "}
-                        / {config.maxSkips}
-                      </span>
-                    </>
-                  )}
-                </p>
-              </div>
+          {/* Split Stats Row */}
+          <div className="flex items-center justify-between text-sm border-t border-border/70 pt-4">
+            <div className="flex items-baseline gap-2">
+              <span className="text-muted-foreground">
+                {config.maxSkips === null ? "Skipped" : "Skips Left"}
+              </span>
+              <span className="font-mono font-semibold text-xl sm:text-2xl tabular-nums text-foreground">
+                {config.maxSkips === null ? (
+                  skipped
+                ) : (
+                  <>
+                    <span className={skipsRemaining === 0 ? "text-muted-foreground" : "text-foreground"}>
+                      {skipsRemaining}
+                    </span>
+                    <span className="text-base text-muted-foreground">/{config.maxSkips}</span>
+                  </>
+                )}
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-primary flex-shrink-0" />
-              <div className="text-left">
-                <p className="text-xs sm:text-sm text-muted-foreground">Score</p>
-                <p className="text-2xl sm:text-3xl font-bold text-primary tabular-nums">{score}</p>
-              </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="text-muted-foreground">Score</span>
+              <span className="font-mono font-semibold text-xl sm:text-2xl tabular-nums text-primary-soft">
+                {score}
+              </span>
             </div>
           </div>
 
-          {/* Movie Display */}
-          <div className="bg-primary/10 rounded-xl p-6 sm:p-8 md:p-12 text-center border-2 border-primary/20 space-y-3 sm:space-y-4">
-            <div className="inline-flex items-center rounded-full bg-primary/15 px-3 py-1 text-xs sm:text-sm font-semibold text-primary tracking-wide uppercase">
+          {/* Two-Tone Cinema Poster Movie Stage */}
+          <div className="rounded-2xl border border-border/90 bg-surface-2 px-4 py-9 sm:px-8 sm:py-14 text-center space-y-3 sm:space-y-4">
+            <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-muted-foreground">
               {wordCount} {wordCount === 1 ? "Word" : "Words"}
-            </div>
-            <p className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-primary text-balance leading-tight break-words">
-              {currentMovie}
+            </p>
+            <p className="font-display text-3xl sm:text-5xl font-bold text-balance leading-[1.12] tracking-tight break-words">
+              <span className="text-marquee-title">{titleLead}</span>
+              {titleAccent && (
+                <>
+                  {" "}
+                  <span className="text-primary">{titleAccent}</span>
+                </>
+              )}
             </p>
           </div>
 
           {/* Action Buttons */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <Button
               size="lg"
               variant="outline"
               onClick={handleSkip}
               disabled={!canSkip}
-              className="h-16 sm:h-20 text-base sm:text-xl gap-2 border-2 bg-transparent"
+              className="h-14 sm:h-15 rounded-xl text-base font-semibold border border-border/70 bg-muted/70 text-foreground hover:bg-muted disabled:opacity-45"
             >
-              <SkipForward className="h-5 w-5 sm:h-6 sm:w-6" />
               <span>
                 {config.maxSkips === null
                   ? "Skip"
@@ -355,9 +366,8 @@ export function GamePlay({
               size="lg"
               onClick={handleNext}
               disabled={timeRemaining === 0}
-              className="h-16 sm:h-20 text-base sm:text-xl gap-2"
+              className="h-14 sm:h-15 rounded-xl text-base font-semibold shadow-lg shadow-primary/20 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100"
             >
-              <Check className="h-5 w-5 sm:h-6 sm:w-6" />
               Got It!
             </Button>
           </div>
@@ -370,9 +380,9 @@ export function GamePlay({
               onClick={handleUndo}
               disabled={!lastAction || timeRemaining === 0}
               aria-label="Undo last action"
-              className="gap-1.5 text-muted-foreground max-w-full"
+              className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground max-w-full"
             >
-              <Undo2 className="h-4 w-4 flex-shrink-0" />
+              <Undo2 className="h-3.5 w-3.5 flex-shrink-0" />
               <span className="truncate">
                 {lastAction && timeRemaining > 0
                   ? `Undo "${lastAction.result === "got" ? "Got It" : "Skip"}" · ${lastAction.movie}`

@@ -2,11 +2,8 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import {
-  Trophy,
-  SkipForward,
-  Film,
   RotateCcw,
   UserPlus,
   ChevronDown,
@@ -16,6 +13,7 @@ import {
   Repeat,
   ArrowRight,
   Share2,
+  SkipForward,
 } from "lucide-react"
 import type { PlayerStanding, RosterPlayer, RoundMovieEntry, TeamId } from "@/lib/types"
 import { triggerHaptic } from "@/lib/haptics"
@@ -97,52 +95,45 @@ export function GameResults({
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 py-8">
-      <Card className="w-full max-w-2xl border-2">
-        <CardHeader className="text-center space-y-2">
-          <div className="flex justify-center mb-1">
-            <div className="rounded-full bg-primary/10 p-4">
-              <Trophy className="h-12 w-12 text-primary" />
-            </div>
-          </div>
+      <Card className="w-full max-w-xl border border-border bg-card shadow-xl shadow-[#3b2a1e]/8 rounded-2xl">
+        <CardHeader className="text-center space-y-2 px-6 pt-8 pb-4 sm:px-8 sm:pt-9">
           {(currentRound > 1 || isRoundComplete) && (
             <div className="flex justify-center">
-              <span className="inline-flex items-center rounded-full bg-primary/15 px-3 py-0.5 text-xs font-semibold text-primary">
+              <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary/10 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-soft">
                 {isRoundComplete ? `Round ${currentRound} Complete!` : `Round ${currentRound}`}
               </span>
             </div>
           )}
-          <CardTitle className="text-3xl md:text-4xl font-bold text-balance">{playerName}&apos;s Results</CardTitle>
-          <CardDescription className="text-lg md:text-xl">{getMessage()}</CardDescription>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-foreground text-balance leading-tight">
+            {playerName}&apos;s Results
+          </h1>
+          <CardDescription className="text-sm sm:text-base text-muted-foreground">{getMessage()}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Stats Grid */}
-          <div className="grid grid-cols-3 gap-3 md:gap-4">
-            <div className="bg-primary/10 rounded-xl p-4 md:p-6 text-center border border-primary/20">
-              <Trophy className="h-6 w-6 md:h-8 md:w-8 text-primary mx-auto mb-2" />
-              <p className="text-2xl md:text-3xl font-bold text-primary">{score}</p>
-              <p className="text-xs md:text-sm text-muted-foreground mt-1">Correct</p>
-            </div>
-            <div className="bg-card rounded-xl p-4 md:p-6 text-center border">
-              <SkipForward className="h-6 w-6 md:h-8 md:w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-2xl md:text-3xl font-bold">{skipped}</p>
-              <p className="text-xs md:text-sm text-muted-foreground mt-1">Skipped</p>
-            </div>
-            <div className="bg-secondary/10 rounded-xl p-4 md:p-6 text-center border border-secondary/20">
-              <Film className="h-6 w-6 md:h-8 md:w-8 text-secondary mx-auto mb-2" />
-              <p className="text-2xl md:text-3xl font-bold text-secondary">{total}</p>
-              <p className="text-xs md:text-sm text-muted-foreground mt-1">Total</p>
-            </div>
-          </div>
 
-          {/* Accuracy */}
-          <div className="bg-card rounded-xl p-4 md:p-6 text-center border">
-            <p className="text-sm text-muted-foreground mb-2">Accuracy</p>
-            <p className="text-4xl md:text-5xl font-bold text-primary">{accuracy}%</p>
+        <CardContent className="space-y-6 px-5 pb-8 sm:px-8 sm:pb-9">
+          {/* Responsive Hairline Stats Strip: 2x2 on narrow phones, 4-col bar on sm+ */}
+          <div className="rounded-xl border border-border/90 bg-surface-2 grid grid-cols-2 sm:grid-cols-4 text-center overflow-hidden">
+            <div className="py-3.5 px-2 border-b border-r border-border/70 sm:border-b-0">
+              <p className="font-mono text-2xl sm:text-3xl font-bold text-primary-soft tabular-nums">{score}</p>
+              <p className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground mt-1">Correct</p>
+            </div>
+            <div className="py-3.5 px-2 border-b border-border/70 sm:border-b-0 sm:border-r">
+              <p className="font-mono text-2xl sm:text-3xl font-bold text-foreground tabular-nums">{skipped}</p>
+              <p className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground mt-1">Skipped</p>
+            </div>
+            <div className="py-3.5 px-2 border-r border-border/70">
+              <p className="font-mono text-2xl sm:text-3xl font-bold text-foreground tabular-nums">{total}</p>
+              <p className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground mt-1">Total</p>
+            </div>
+            <div className="py-3.5 px-2">
+              <p className="font-mono text-2xl sm:text-3xl font-bold text-secondary tabular-nums">{accuracy}%</p>
+              <p className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground mt-1">Accuracy</p>
+            </div>
           </div>
 
           {/* Collapsible Round Movie Recap (collapsed by default) */}
           {roundMovies.length > 0 && (
-            <div className="bg-card rounded-xl border overflow-hidden">
+            <div className="rounded-xl border border-border/90 bg-surface-2 overflow-hidden">
               <button
                 type="button"
                 onClick={() => {
@@ -150,14 +141,11 @@ export function GameResults({
                   setIsRecapOpen((prev) => !prev)
                 }}
                 aria-expanded={isRecapOpen}
-                className="w-full flex items-center justify-between gap-2 p-4 hover:bg-accent/15 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 px-4 py-3.5 hover:bg-accent/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
-                <div className="flex items-center gap-2">
-                  <Film className="h-4 w-4 text-primary flex-shrink-0" />
-                  <span className="font-semibold text-sm md:text-base">
-                    Review This Round&apos;s Movies ({roundMovies.length})
-                  </span>
-                </div>
+                <span className="font-semibold text-sm text-foreground">
+                  Review This Round&apos;s Movies ({roundMovies.length})
+                </span>
                 {isRecapOpen ? (
                   <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 ) : (
@@ -166,11 +154,11 @@ export function GameResults({
               </button>
 
               {isRecapOpen && (
-                <div className="px-4 pb-4 space-y-2 border-t pt-3">
+                <div className="px-4 pb-4 space-y-2 border-t border-border/70 pt-3">
                   <p className="text-xs text-muted-foreground">
                     Tap any movie to fix a buzzer call between Got It and Skipped.
                   </p>
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     {roundMovies.map((entry, idx) => (
                       <button
                         key={`${entry.movie}-${idx}`}
@@ -179,24 +167,22 @@ export function GameResults({
                           triggerHaptic("light")
                           onToggleMovie(idx)
                         }}
-                        className="w-full flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/40 hover:bg-muted/70 transition-colors text-left cursor-pointer"
+                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-card/80 hover:bg-accent/70 border border-border/50 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <span className="font-medium text-sm md:text-base break-words min-w-0">
-                          {entry.movie}
-                        </span>
+                        <span className="font-medium text-sm break-words min-w-0 text-foreground">{entry.movie}</span>
                         {entry.result === "got" ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-secondary/20 text-secondary px-2.5 py-1 text-xs font-semibold flex-shrink-0">
-                            <Check className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-secondary/15 text-secondary px-2.5 py-0.5 text-xs font-semibold flex-shrink-0">
+                            <Check className="h-3 w-3" />
                             Got It
                           </span>
                         ) : entry.result === "skip" ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-muted text-muted-foreground px-2.5 py-1 text-xs font-semibold flex-shrink-0">
-                            <SkipForward className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-muted text-muted-foreground px-2.5 py-0.5 text-xs font-semibold flex-shrink-0">
+                            <SkipForward className="h-3 w-3" />
                             Skipped
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 text-primary px-2.5 py-1 text-xs font-semibold flex-shrink-0">
-                            <Clock className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 text-primary-soft px-2.5 py-0.5 text-xs font-semibold flex-shrink-0">
+                            <Clock className="h-3 w-3" />
                             Time&apos;s Up
                           </span>
                         )}
@@ -208,83 +194,88 @@ export function GameResults({
             </div>
           )}
 
-          {/* Team Leaderboard for team mode */}
+          {/* Team Scores */}
           {gameMode === "team" && teamScores && standings.length > 0 && (
-            <div className="bg-card rounded-xl p-4 md:p-6 border">
-              <h3 className="text-lg font-semibold mb-4 text-center">Team Scores</h3>
-              <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-3 pt-4 border-t border-border/70">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+                Team Scores
+              </h2>
+              <div className="grid grid-cols-2 gap-3">
                 <div
-                  className={`p-4 rounded-lg text-center border-2 ${
+                  className={`p-4 rounded-xl text-center border transition-colors ${
                     teamScores.A > teamScores.B
-                      ? "bg-blue-500/20 border-blue-500"
-                      : teamScores.A === teamScores.B
-                        ? "bg-blue-500/10 border-blue-400"
-                        : "bg-blue-500/5 border-blue-300"
+                      ? "bg-sky-700/10 border-sky-700/45"
+                      : "bg-surface-2 border-border/90"
                   }`}
                 >
-                  <p className="text-sm font-medium text-blue-600 mb-1">Team A</p>
-                  <p className="text-3xl font-bold text-blue-700">{teamScores.A}</p>
-                  {teamScores.A > teamScores.B && <p className="text-xs text-blue-600 mt-1">🏆 Leading!</p>}
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-sky-900 mb-1">Team A</p>
+                  <p className="font-mono text-3xl font-bold text-sky-900 tabular-nums">{teamScores.A}</p>
+                  {teamScores.A > teamScores.B && (
+                    <p className="text-[11px] font-medium text-sky-800 mt-1">Leading</p>
+                  )}
                 </div>
                 <div
-                  className={`p-4 rounded-lg text-center border-2 ${
+                  className={`p-4 rounded-xl text-center border transition-colors ${
                     teamScores.B > teamScores.A
-                      ? "bg-green-500/20 border-green-500"
-                      : teamScores.B === teamScores.A
-                        ? "bg-green-500/10 border-green-400"
-                        : "bg-green-500/5 border-green-300"
+                      ? "bg-emerald-700/10 border-emerald-700/45"
+                      : "bg-surface-2 border-border/90"
                   }`}
                 >
-                  <p className="text-sm font-medium text-green-600 mb-1">Team B</p>
-                  <p className="text-3xl font-bold text-green-700">{teamScores.B}</p>
-                  {teamScores.B > teamScores.A && <p className="text-xs text-green-600 mt-1">🏆 Leading!</p>}
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-900 mb-1">Team B</p>
+                  <p className="font-mono text-3xl font-bold text-emerald-900 tabular-nums">{teamScores.B}</p>
+                  {teamScores.B > teamScores.A && (
+                    <p className="text-[11px] font-medium text-emerald-800 mt-1">Leading</p>
+                  )}
                 </div>
               </div>
             </div>
           )}
 
+          {/* Player Standings */}
           {standings.length > 0 && (
-            <div className="bg-card rounded-xl p-4 md:p-6 border">
-              <h3 className="text-lg font-semibold mb-4 text-center">
+            <div className="space-y-3 pt-4 border-t border-border/70">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
                 {gameMode === "team" ? "Player Scores" : "Game Leaderboard"}
-              </h3>
-              <div className="space-y-2">
+              </h2>
+              <div className="rounded-xl border border-border/90 bg-surface-2 divide-y divide-border/70 overflow-hidden">
                 {standings.map((player, index) => (
                   <div
                     key={player.id}
-                    className={`flex items-center justify-between p-3 rounded-lg ${
-                      player.id === currentPlayerId ? "bg-primary/10 border border-primary/20" : "bg-muted/50"
+                    className={`flex items-center justify-between px-4 py-3 ${
+                      player.id === currentPlayerId ? "bg-primary/8" : ""
                     }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${
+                        className={`w-7 h-7 rounded-full flex items-center justify-center font-mono font-semibold text-xs flex-shrink-0 ${
                           gameMode === "individual"
                             ? index === 0
-                              ? "bg-yellow-500 text-yellow-950"
+                              ? "bg-amber-600/15 text-amber-900 border border-amber-700/35"
                               : index === 1
-                                ? "bg-gray-400 text-gray-900"
+                                ? "bg-stone-500/15 text-stone-800 border border-stone-600/30"
                                 : index === 2
-                                  ? "bg-orange-600 text-orange-50"
+                                  ? "bg-primary/12 text-primary border border-primary/35"
                                   : "bg-muted text-muted-foreground"
                             : player.team === "A"
-                              ? "bg-blue-500 text-white"
-                              : "bg-green-500 text-white"
+                              ? "bg-sky-700/15 text-sky-900 border border-sky-700/35"
+                              : "bg-emerald-700/15 text-emerald-900 border border-emerald-700/35"
                         }`}
                       >
                         {gameMode === "individual" ? index + 1 : player.team}
                       </div>
-                      <div>
-                        <p className="font-semibold text-sm md:text-base break-words">{player.name}</p>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-foreground break-words">{player.name}</p>
                         <p className="text-xs text-muted-foreground">
                           {player.total} {player.total === 1 ? "movie" : "movies"} • {player.accuracy}% accuracy
                           {player.turnsPlayed > 1 ? ` • ${player.turnsPlayed} turns` : ""}
                         </p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-xl md:text-2xl font-bold text-primary">{player.score}</p>
-                      <p className="text-xs text-muted-foreground">points</p>
+                    <div className="text-right flex-shrink-0 pl-3">
+                      <p className="font-mono text-xl font-bold text-primary-soft tabular-nums leading-none">
+                        {player.score}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">pts</p>
                     </div>
                   </div>
                 ))}
@@ -293,24 +284,28 @@ export function GameResults({
           )}
 
           {/* Action Buttons */}
-          <div className="space-y-3">
+          <div className="space-y-2.5 pt-2">
             {isDiscoveryRound ? (
               <>
-                <Button size="lg" onClick={onNextPlayer} className="w-full h-12 md:h-14 text-sm md:text-base gap-2">
-                  <UserPlus className="h-4 w-4 md:h-5 md:w-5" />
+                <Button
+                  size="lg"
+                  onClick={onNextPlayer}
+                  className="w-full h-12 sm:h-13 rounded-xl text-base font-semibold gap-2 shadow-lg shadow-primary/15"
+                >
+                  <UserPlus className="h-4 w-4" />
                   Next Player
                 </Button>
                 {canStartRound2 && (
                   <Button
                     size="lg"
-                    variant="secondary"
+                    variant="outline"
                     onClick={() => {
                       triggerHaptic("start")
                       onStartNextRound()
                     }}
-                    className="w-full h-12 md:h-14 text-sm md:text-base gap-2"
+                    className="w-full h-12 sm:h-13 rounded-xl text-base font-semibold gap-2 border-secondary/50 bg-secondary/12 text-secondary hover:bg-secondary/20 hover:text-secondary"
                   >
-                    <Repeat className="h-4 w-4 md:h-5 md:w-5" />
+                    <Repeat className="h-4 w-4" />
                     Start Round 2 ({rosterCount} players)
                   </Button>
                 )}
@@ -323,49 +318,53 @@ export function GameResults({
                     triggerHaptic("start")
                     onStartNextRound()
                   }}
-                  className="w-full h-12 md:h-14 text-sm md:text-base gap-2"
+                  className="w-full h-12 sm:h-13 rounded-xl text-base font-semibold gap-2 shadow-lg shadow-primary/15"
                 >
-                  <Repeat className="h-4 w-4 md:h-5 md:w-5" />
+                  <Repeat className="h-4 w-4" />
                   Start Round {currentRound + 1}
                 </Button>
                 <Button
                   size="lg"
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => {
                     triggerHaptic("light")
                     onPlayAgainSamePlayers()
                   }}
-                  className="w-full h-12 md:h-14 text-sm md:text-base gap-2"
+                  className="w-full h-12 sm:h-13 rounded-xl text-sm sm:text-base font-semibold gap-2 border-border/80 bg-muted/50 text-foreground hover:bg-muted"
                 >
-                  <RotateCcw className="h-4 w-4 md:h-5 md:w-5" />
+                  <RotateCcw className="h-4 w-4" />
                   Play Again (Same Players)
                 </Button>
               </>
             ) : (
-              <Button size="lg" onClick={onNextPlayer} className="w-full h-12 md:h-14 text-sm md:text-base gap-2">
-                <ArrowRight className="h-4 w-4 md:h-5 md:w-5" />
+              <Button
+                size="lg"
+                onClick={onNextPlayer}
+                className="w-full h-12 sm:h-13 rounded-xl text-base font-semibold gap-2 shadow-lg shadow-primary/15"
+              >
+                <ArrowRight className="h-4 w-4" />
                 {nextScheduledPlayer
                   ? `Next: ${nextScheduledPlayer.name}${nextScheduledPlayer.team ? ` (Team ${nextScheduledPlayer.team})` : ""}`
                   : "Next Player"}
               </Button>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
                 type="button"
                 size="lg"
                 variant="outline"
                 onClick={handleShare}
-                className="w-full h-12 md:h-14 text-sm md:text-base gap-2 bg-transparent"
+                className="w-full h-11 sm:h-12 rounded-xl text-sm font-medium gap-2 border-border/80 bg-transparent text-muted-foreground hover:text-foreground"
               >
                 {shareStatus === "idle" ? (
                   <>
-                    <Share2 className="h-4 w-4 md:h-5 md:w-5" />
+                    <Share2 className="h-4 w-4" />
                     Share Score
                   </>
                 ) : (
                   <>
-                    <Check className="h-4 w-4 md:h-5 md:w-5 text-secondary" />
+                    <Check className="h-4 w-4 text-secondary" />
                     {shareStatus === "copied" ? "Copied!" : "Shared!"}
                   </>
                 )}
@@ -375,9 +374,9 @@ export function GameResults({
                 size="lg"
                 variant="outline"
                 onClick={onNewGame}
-                className="w-full h-12 md:h-14 text-sm md:text-base gap-2 bg-transparent"
+                className="w-full h-11 sm:h-12 rounded-xl text-sm font-medium gap-2 border-border/80 bg-transparent text-muted-foreground hover:text-foreground"
               >
-                <RotateCcw className="h-4 w-4 md:h-5 md:w-5" />
+                <RotateCcw className="h-4 w-4" />
                 New Game
               </Button>
             </div>
