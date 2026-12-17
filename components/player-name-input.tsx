@@ -1,13 +1,12 @@
 "use client"
 
 import type React from "react"
-
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { User, Clock, Film, SkipForward, UserPlus } from "lucide-react"
+import { SkipForward, UserPlus } from "lucide-react"
 import type { GameConfig, RosterPlayer, TeamId } from "@/lib/types"
 import { CATEGORY_LABELS } from "@/lib/movies"
 import { triggerHaptic } from "@/lib/haptics"
@@ -65,29 +64,24 @@ export function PlayerNameInput({
 
   const formatTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60)
-    return `${minutes} minute${minutes !== 1 ? "s" : ""}`
+    return `${minutes} min`
   }
 
   const formatSkips = (maxSkips: number | null) => {
     if (maxSkips === null) return "Unlimited"
     if (maxSkips === 0) return "No skips"
-    return `${maxSkips} ${maxSkips === 1 ? "skip" : "skips"} per turn`
+    return `${maxSkips} ${maxSkips === 1 ? "skip" : "skips"}`
   }
 
   const effectiveTeam = scheduledPlayer?.team ?? currentTeam
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-3 sm:p-4">
-      <Card className="w-full max-w-md border-2">
-        <CardHeader className="text-center space-y-2 p-4 sm:p-6">
-          <div className="flex justify-center mb-1">
-            <div className="rounded-full bg-primary/10 p-3 sm:p-4">
-              <User className="h-10 w-10 sm:h-12 sm:w-12 text-primary" />
-            </div>
-          </div>
+    <div className="min-h-screen flex items-center justify-center p-4 py-8">
+      <Card className="w-full max-w-md border border-border/80 bg-card/85 shadow-2xl shadow-black/40 rounded-2xl">
+        <CardHeader className="text-center space-y-2.5 px-6 pt-8 pb-4 sm:px-8 sm:pt-9">
           {(currentRound > 1 || (turnNumberInRound && totalTurnsInRound)) && (
             <div className="flex justify-center">
-              <span className="inline-flex items-center rounded-full bg-primary/15 px-3 py-0.5 text-xs font-semibold text-primary">
+              <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary/10 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-soft">
                 Round {currentRound}
                 {turnNumberInRound && totalTurnsInRound
                   ? ` · Turn ${turnNumberInRound} of ${totalTurnsInRound}`
@@ -95,60 +89,58 @@ export function PlayerNameInput({
               </span>
             </div>
           )}
-          <CardTitle className="text-2xl sm:text-3xl font-bold text-balance">
+
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-foreground text-balance leading-tight">
             {scheduledPlayer
               ? `${scheduledPlayer.name}'s Turn!`
               : effectiveTeam
                 ? `Team ${effectiveTeam}'s Turn!`
                 : "Your Turn!"}
-          </CardTitle>
-          <CardDescription className="text-sm sm:text-base">
+          </h1>
+          <CardDescription className="text-sm text-muted-foreground">
             {scheduledPlayer ? `Pass the device to ${scheduledPlayer.name}` : "Pass the device to the next player"}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4 sm:space-y-6 p-4 sm:p-6">
+
+        <CardContent className="space-y-5 px-6 pb-8 sm:px-8 sm:pb-9">
           {effectiveTeam && (
             <div
-              className={`text-center py-3 rounded-lg font-bold text-lg ${
+              className={`text-center py-2.5 rounded-xl text-sm font-semibold tracking-wide border ${
                 effectiveTeam === "A"
-                  ? "bg-blue-500/20 text-blue-600 border-2 border-blue-500"
-                  : "bg-green-500/20 text-green-600 border-2 border-green-500"
+                  ? "bg-sky-500/10 text-sky-300 border-sky-400/35"
+                  : "bg-emerald-500/10 text-emerald-300 border-emerald-400/35"
               }`}
             >
               Team {effectiveTeam}
             </div>
           )}
 
-          {/* Game Config Display */}
-          <div className="bg-primary/5 rounded-lg p-3 sm:p-4 space-y-2 border border-primary/10">
-            <div className="flex items-center gap-2 text-xs sm:text-sm">
-              <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary flex-shrink-0" />
-              <span className="font-medium">Time:</span>
-              <span className="text-muted-foreground">{formatTime(gameConfig.timePerRound)}</span>
+          {/* Hairline Game Settings Summary */}
+          <div className="rounded-xl border border-border/70 bg-surface-2 divide-y divide-border/50 text-xs sm:text-sm">
+            <div className="flex items-center justify-between px-4 py-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Duration
+              </span>
+              <span className="font-medium tabular-nums text-foreground">{formatTime(gameConfig.timePerRound)}</span>
             </div>
-            <div className="flex items-center gap-2 text-xs sm:text-sm">
-              <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary flex-shrink-0" />
-              <span className="font-medium">Skips:</span>
-              <span className="text-muted-foreground">{formatSkips(gameConfig.maxSkips)}</span>
+            <div className="flex items-center justify-between px-4 py-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Skips
+              </span>
+              <span className="font-medium tabular-nums text-foreground">{formatSkips(gameConfig.maxSkips)}</span>
             </div>
-            <div className="flex items-start gap-2 text-xs sm:text-sm">
-              <Film className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-secondary mt-0.5 flex-shrink-0" />
-              <div className="min-w-0 flex-1">
-                <span className="font-medium">Categories:</span>
-                <div className="text-muted-foreground mt-1 flex flex-wrap gap-1 break-words">
-                  {gameConfig.categories.map((cat, idx) => (
-                    <span key={cat} className="inline">
-                      {CATEGORY_LABELS[cat]}
-                      {idx < gameConfig.categories.length - 1 && ","}
-                    </span>
-                  ))}
-                </div>
-              </div>
+            <div className="flex items-start justify-between gap-4 px-4 py-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground pt-0.5 flex-shrink-0">
+                Categories
+              </span>
+              <span className="text-right font-medium text-foreground/90 break-words">
+                {gameConfig.categories.map((cat) => CATEGORY_LABELS[cat]).join(" · ")}
+              </span>
             </div>
           </div>
 
           {scheduledPlayer && onBeginScheduledTurn ? (
-            <div className="space-y-3">
+            <div className="space-y-3 pt-1">
               {!isAddingLate ? (
                 <>
                   <Button
@@ -158,7 +150,7 @@ export function PlayerNameInput({
                       triggerHaptic("start")
                       onBeginScheduledTurn()
                     }}
-                    className="w-full text-base sm:text-lg py-5 sm:py-6"
+                    className="w-full h-12 sm:h-13 rounded-xl text-base font-semibold shadow-lg shadow-primary/15"
                   >
                     Begin
                   </Button>
@@ -172,7 +164,7 @@ export function PlayerNameInput({
                           triggerHaptic("light")
                           onSkipScheduledTurn()
                         }}
-                        className="text-muted-foreground gap-1.5"
+                        className="h-9 text-xs text-muted-foreground hover:text-foreground gap-1.5"
                       >
                         <SkipForward className="h-3.5 w-3.5" />
                         Skip Turn
@@ -187,7 +179,7 @@ export function PlayerNameInput({
                           triggerHaptic("light")
                           setIsAddingLate(true)
                         }}
-                        className="text-muted-foreground gap-1.5"
+                        className="h-9 text-xs text-muted-foreground hover:text-foreground gap-1.5"
                       >
                         <UserPlus className="h-3.5 w-3.5" />
                         Add Player
@@ -196,9 +188,15 @@ export function PlayerNameInput({
                   </div>
                 </>
               ) : (
-                <form onSubmit={handleLateSubmit} className="space-y-3 rounded-lg border bg-muted/30 p-3.5">
+                <form
+                  onSubmit={handleLateSubmit}
+                  className="space-y-3 rounded-xl border border-border/75 bg-surface-2 p-4"
+                >
                   <div className="space-y-1.5">
-                    <Label htmlFor="latePlayerName" className="text-sm">
+                    <Label
+                      htmlFor="latePlayerName"
+                      className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+                    >
                       New player{effectiveTeam ? ` (Team ${effectiveTeam})` : ""}
                     </Label>
                     <Input
@@ -207,7 +205,7 @@ export function PlayerNameInput({
                       placeholder="Player name"
                       value={lateName}
                       onChange={(e) => setLateName(e.target.value)}
-                      className="h-10 text-sm"
+                      className="h-10 rounded-lg bg-background/60 border-border/80 text-sm focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-ring/35"
                       autoFocus
                     />
                   </div>
@@ -220,11 +218,16 @@ export function PlayerNameInput({
                         setIsAddingLate(false)
                         setLateName("")
                       }}
-                      className="bg-transparent"
+                      className="h-10 rounded-lg border-border/80 bg-transparent text-muted-foreground hover:text-foreground"
                     >
                       Cancel
                     </Button>
-                    <Button type="submit" size="sm" disabled={!lateName.trim()}>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={!lateName.trim()}
+                      className="h-10 rounded-lg font-semibold disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+                    >
                       Add &amp; Begin
                     </Button>
                   </div>
@@ -232,9 +235,12 @@ export function PlayerNameInput({
               )}
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4 pt-1">
               <div className="space-y-2">
-                <Label htmlFor="playerName" className="text-sm sm:text-base">
+                <Label
+                  htmlFor="playerName"
+                  className="text-[11px] font-semibold uppercase tracking-[0.15em] text-muted-foreground"
+                >
                   Enter Your Name
                 </Label>
                 <Input
@@ -243,14 +249,14 @@ export function PlayerNameInput({
                   placeholder="Your name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="h-11 sm:h-12 text-sm sm:text-base"
+                  className="h-12 rounded-xl bg-background/60 border-border/80 text-base px-4 focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-ring/35"
                   autoFocus
                 />
               </div>
               <Button
                 type="submit"
                 size="lg"
-                className="w-full text-base sm:text-lg py-5 sm:py-6"
+                className="w-full h-12 sm:h-13 rounded-xl text-base font-semibold shadow-lg shadow-primary/15 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100"
                 disabled={!name.trim()}
               >
                 Begin
@@ -259,13 +265,16 @@ export function PlayerNameInput({
           )}
 
           {onEndGame && (
-            <div className="flex justify-center pt-1">
+            <div className="text-center pt-1">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={onEndGame}
-                className="text-muted-foreground"
+                onClick={() => {
+                  triggerHaptic("light")
+                  onEndGame()
+                }}
+                className="h-9 text-xs text-muted-foreground hover:text-foreground"
               >
                 {hasScores ? "End Game" : "Back to Setup"}
               </Button>

@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react"
 import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
 import { Search } from "lucide-react"
 
 interface MovieItem {
@@ -72,18 +71,24 @@ export function MovieListExplorer({ movies, categoryLabel }: MovieListExplorerPr
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {filters.map(({ key, label }) => (
-          <Button
-            key={key}
-            type="button"
-            size="sm"
-            variant={wordFilter === key ? "default" : "outline"}
-            onClick={() => setWordFilter(key)}
-            className="text-xs sm:text-sm"
-          >
-            {label}
-          </Button>
-        ))}
+        {filters.map(({ key, label }) => {
+          const isActive = wordFilter === key
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => setWordFilter(key)}
+              className={`rounded-full px-4 py-2 text-xs sm:text-sm font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+                isActive
+                  ? "border-primary/85 bg-primary/14 text-foreground"
+                  : "border-border/80 bg-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          )
+        })}
       </div>
 
       {filtered.length === 0 ? (
@@ -95,10 +100,10 @@ export function MovieListExplorer({ movies, categoryLabel }: MovieListExplorerPr
           {filtered.map((movie) => (
             <li
               key={movie.title}
-              className="flex items-center justify-between gap-2 rounded-lg border bg-card/60 px-3.5 py-2.5"
+              className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-surface-2 px-3.5 py-2.5"
             >
               <span className="text-sm font-medium text-foreground break-words min-w-0">{movie.title}</span>
-              <span className="flex-shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary tabular-nums">
+              <span className="flex-shrink-0 rounded-full border border-border/60 bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                 {movie.words} {movie.words === 1 ? "word" : "words"}
               </span>
             </li>
