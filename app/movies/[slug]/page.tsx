@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { MovieListExplorer } from "@/components/movie-list-explorer"
 import { MOVIES_BY_CATEGORY } from "@/lib/movies"
-import { countWords } from "@/lib/word-count"
 import { getCategoryPageBySlug, MOVIE_CATEGORY_PAGES, SITE_URL } from "@/lib/site"
 
 export function generateStaticParams() {
@@ -59,9 +58,7 @@ export default async function MovieCategoryPage({
   }
 
   const rawMovies = MOVIES_BY_CATEGORY[page.category]
-  const sortedMovies = [...rawMovies]
-    .sort((a, b) => a.localeCompare(b))
-    .map((title) => ({ title, words: countWords(title) }))
+  const sortedTitles = [...rawMovies].sort((a, b) => a.localeCompare(b))
 
   const otherCategories = MOVIE_CATEGORY_PAGES.filter((p) => p.slug !== page.slug)
 
@@ -71,11 +68,11 @@ export default async function MovieCategoryPage({
     name: page.heading,
     description: page.description,
     url: `${SITE_URL}/movies/${page.slug}`,
-    numberOfItems: sortedMovies.length,
-    itemListElement: sortedMovies.slice(0, 50).map((movie, idx) => ({
+    numberOfItems: sortedTitles.length,
+    itemListElement: sortedTitles.slice(0, 50).map((title, idx) => ({
       "@type": "ListItem",
       position: idx + 1,
-      name: movie.title,
+      name: title,
     })),
   }
 
@@ -128,7 +125,7 @@ export default async function MovieCategoryPage({
           <CardHeader className="space-y-3 p-6 sm:p-8">
             <div>
               <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary/10 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-soft">
-                {sortedMovies.length} Curated Titles
+                {sortedTitles.length} Curated Titles
               </span>
             </div>
             <h1 className="font-display text-3xl sm:text-4xl font-bold text-balance leading-tight tracking-tight text-foreground">
@@ -152,7 +149,7 @@ export default async function MovieCategoryPage({
           </CardHeader>
 
           <CardContent className="space-y-8 px-6 pb-8 sm:px-8">
-            <MovieListExplorer movies={sortedMovies} categoryLabel={page.shortLabel} />
+            <MovieListExplorer titles={sortedTitles} categoryLabel={page.shortLabel} />
 
             {/* FAQs */}
             <section className="space-y-3 border-t border-border/60 pt-6">
