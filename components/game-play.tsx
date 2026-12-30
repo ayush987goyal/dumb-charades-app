@@ -9,7 +9,7 @@ import { getMoviesByCategories, getRandomMovie } from "@/lib/movies"
 import { selectNextMoviePool } from "@/lib/rounds"
 import { triggerHaptic, requestScreenWakeLock } from "@/lib/haptics"
 import { countWords } from "@/lib/word-count"
-import useSound from "use-sound"
+import { primeGameSounds, playWarningSound, playFinishSound } from "@/lib/sound"
 
 interface GamePlayProps {
   config: GameConfig
@@ -56,13 +56,15 @@ export function GamePlay({
   const lastWarningSecondRef = useRef<number | null>(null)
   const warningPlayedRef = useRef(initialRemaining < 10)
   const finalPlayedRef = useRef(false)
+  const finishTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const [playWarning] = useSound("/warning.mp3")
-  const [playFinish] = useSound("/finish.mp3")
-  const playWarningRef = useRef(playWarning)
-  playWarningRef.current = playWarning
   const onTurnStateChangeRef = useRef(onTurnStateChange)
   onTurnStateChangeRef.current = onTurnStateChange
+
+  // Ensure sound effects are fetched and decoded once per session (idempotent).
+  useEffect(() => {
+    primeGameSounds()
+  }, [])
 
   // Acquire Screen Wake Lock and re-acquire it if the tab returns from background.
   useEffect(() => {
@@ -122,30 +124,44 @@ export function GamePlay({
     })
   }, [currentMovie, score, skipped, actions, completedMovieTitles, shownInThisTurn])
 
-  // Wall-clock countdown so timer stays accurate across sleeps/backgrounding without recreating intervals every second.
+  // Wall-clock countdown scheduled right after each whole-second boundary (1Hz) so timer stays drift-free across sleeps/backgrounding.
   useEffect(() => {
     if (!isActive) return
 
+    let timeoutId: ReturnType<typeof setTimeout> | null = null
+    let disposed = false
+
     const syncRemaining = () => {
-      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000))
+      if (disposed) return
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId)
+        timeoutId = null
+      }
+
+      const msLeft = endTimeRef.current - Date.now()
+      const remaining = Math.max(0, Math.ceil(msLeft / 1000))
       setTimeRemaining(remaining)
 
       if (remaining > 0 && remaining <= 10 && lastWarningSecondRef.current !== remaining) {
         lastWarningSecondRef.current = remaining
-        triggerHaptic("warning")
+        triggerHaptic("warning", { userGesture: false })
         if (remaining === 10 && !warningPlayedRef.current) {
-          playWarningRef.current()
+          playWarningSound()
           warningPlayedRef.current = true
         }
       }
 
       if (remaining <= 0) {
         setIsActive(false)
+        return
       }
+
+      const clampedMsLeft = Math.max(1, Math.ceil(msLeft))
+      const delay = ((clampedMsLeft - 1) % 1000) + 16
+      timeoutId = setTimeout(syncRemaining, delay)
     }
 
     syncRemaining()
-    const interval = setInterval(syncRemaining, 200)
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         syncRemaining()
@@ -154,10 +170,22 @@ export function GamePlay({
     document.addEventListener("visibilitychange", handleVisibilityChange)
 
     return () => {
-      clearInterval(interval)
+      disposed = true
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId)
+      }
       document.removeEventListener("visibilitychange", handleVisibilityChange)
     }
   }, [isActive])
+
+  useEffect(() => {
+    return () => {
+      if (finishTimeoutRef.current !== null) {
+        clearTimeout(finishTimeoutRef.current)
+        finishTimeoutRef.current = null
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!isActive && timeRemaining === 0 && !finalPlayedRef.current) {
@@ -174,14 +202,15 @@ export function GamePlay({
         return
       }
 
-      triggerHaptic("finish")
-      playFinish()
+      triggerHaptic("finish", { userGesture: false })
+      playFinishSound()
 
-      setTimeout(() => {
+      finishTimeoutRef.current = setTimeout(() => {
+        finishTimeoutRef.current = null
         onGameEnd(score, skipped, score + skipped, completedMovieTitles, roundMovies)
       }, 600)
     }
-  }, [isActive, timeRemaining, score, skipped, completedMovieTitles, actions, currentMovie, onGameEnd, playFinish])
+  }, [isActive, timeRemaining, score, skipped, completedMovieTitles, actions, currentMovie, onGameEnd])
 
   const getNextMovie = useCallback((): string => {
     const pool = selectNextMoviePool(
@@ -283,17 +312,17 @@ export function GamePlay({
           <div className="space-y-3 sm:space-y-4">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
+                className={`h-full w-full origin-left rounded-full will-change-transform transition-transform duration-1000 ease-linear ${
                   timeRemaining <= 10 ? "bg-destructive" : "bg-timer-bar"
                 }`}
-                style={{ width: `${Math.max(0, Math.min(100, remainingPercentage))}%` }}
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, remainingPercentage / 100))})` }}
               />
             </div>
 
             <div className="text-center">
               <span
-                className={`font-mono text-5xl sm:text-6xl font-bold tracking-tight tabular-nums leading-none ${
-                  timeRemaining <= 10 ? "text-destructive animate-pulse" : "text-foreground"
+                className={`inline-block font-mono text-5xl sm:text-6xl font-bold tracking-tight tabular-nums leading-none ${
+                  timeRemaining <= 10 ? "text-destructive animate-pulse will-change-opacity" : "text-foreground"
                 }`}
               >
                 {formatTime(timeRemaining)}

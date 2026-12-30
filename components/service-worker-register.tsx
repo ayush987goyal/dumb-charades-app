@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect } from "react"
-import useSound from "use-sound"
 
 function normalizeStaticUrl(rawUrl: string | null | undefined, origin: string): string | null {
   if (!rawUrl) return null
@@ -43,10 +42,6 @@ function collectStaticResourceUrls(): string[] {
 const UPDATE_THROTTLE_MS = 15 * 60 * 1000
 
 export function ServiceWorkerRegister() {
-  // Pre-warm use-sound's lazy-loaded `howler` chunk on visit #1 without fetching or playing audio,
-  // so offline audio playback works even if the user never started a game while online.
-  useSound("/warning.mp3", { preload: false, soundEnabled: false })
-
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return
@@ -95,7 +90,7 @@ export function ServiceWorkerRegister() {
       }
     }
 
-    // Observe newly loaded static chunks (such as use-sound's lazy howler chunk) on visit #1 only.
+    // Observe newly loaded static chunks on visit #1 only.
     // Once a SW controller is active (visit #2+), handleImmutableStatic already intercepts /_next/static/*.
     if (!isAlreadyControlled && typeof PerformanceObserver !== "undefined") {
       try {

@@ -30,6 +30,7 @@ import {
   createId,
   getTeamScores,
 } from "@/lib/rounds"
+import { primeGameSounds } from "@/lib/sound"
 import type {
   ActiveGameSession,
   ActiveTurnSnapshot,
@@ -151,6 +152,9 @@ export default function Home() {
 
   const handleResumeSession = () => {
     if (!resumableSession) return
+    if (resumableSession.screen === "playing") {
+      primeGameSounds()
+    }
     setGameConfig(resumableSession.gameConfig)
     setSessionSeenMovieTitles(new Set(resumableSession.sessionSeenMovieTitles))
     setCurrentPlayerId(resumableSession.currentPlayerId)
