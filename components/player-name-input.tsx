@@ -10,6 +10,7 @@ import { SkipForward, UserPlus } from "lucide-react"
 import type { GameConfig, RosterPlayer, TeamId } from "@/lib/types"
 import { CATEGORY_LABELS } from "@/lib/movies"
 import { triggerHaptic } from "@/lib/haptics"
+import { primeGameSounds } from "@/lib/sound"
 
 interface PlayerNameInputProps {
   onSubmitNewPlayer: (name: string) => void
@@ -48,6 +49,7 @@ export function PlayerNameInput({
     e.preventDefault()
     if (name.trim()) {
       triggerHaptic("start")
+      primeGameSounds()
       onSubmitNewPlayer(name.trim())
     }
   }
@@ -56,6 +58,7 @@ export function PlayerNameInput({
     e.preventDefault()
     if (lateName.trim() && onAddLatePlayer) {
       triggerHaptic("start")
+      primeGameSounds()
       onAddLatePlayer(lateName.trim())
       setLateName("")
       setIsAddingLate(false)
@@ -148,6 +151,7 @@ export function PlayerNameInput({
                     size="lg"
                     onClick={() => {
                       triggerHaptic("start")
+                      primeGameSounds()
                       onBeginScheduledTurn()
                     }}
                     className="w-full h-12 sm:h-13 rounded-xl text-base font-semibold shadow-lg shadow-primary/15"

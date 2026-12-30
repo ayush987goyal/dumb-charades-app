@@ -9,7 +9,7 @@ import { getMoviesByCategories, getRandomMovie } from "@/lib/movies"
 import { selectNextMoviePool } from "@/lib/rounds"
 import { triggerHaptic, requestScreenWakeLock } from "@/lib/haptics"
 import { countWords } from "@/lib/word-count"
-import useSound from "use-sound"
+import { primeGameSounds, playWarningSound, playFinishSound } from "@/lib/sound"
 
 interface GamePlayProps {
   config: GameConfig
@@ -57,12 +57,13 @@ export function GamePlay({
   const warningPlayedRef = useRef(initialRemaining < 10)
   const finalPlayedRef = useRef(false)
 
-  const [playWarning] = useSound("/warning.mp3")
-  const [playFinish] = useSound("/finish.mp3")
-  const playWarningRef = useRef(playWarning)
-  playWarningRef.current = playWarning
   const onTurnStateChangeRef = useRef(onTurnStateChange)
   onTurnStateChangeRef.current = onTurnStateChange
+
+  // Ensure sound effects are fetched and decoded once per session (idempotent).
+  useEffect(() => {
+    primeGameSounds()
+  }, [])
 
   // Acquire Screen Wake Lock and re-acquire it if the tab returns from background.
   useEffect(() => {
@@ -134,7 +135,7 @@ export function GamePlay({
         lastWarningSecondRef.current = remaining
         triggerHaptic("warning")
         if (remaining === 10 && !warningPlayedRef.current) {
-          playWarningRef.current()
+          playWarningSound()
           warningPlayedRef.current = true
         }
       }
@@ -175,13 +176,13 @@ export function GamePlay({
       }
 
       triggerHaptic("finish")
-      playFinish()
+      playFinishSound()
 
       setTimeout(() => {
         onGameEnd(score, skipped, score + skipped, completedMovieTitles, roundMovies)
       }, 600)
     }
-  }, [isActive, timeRemaining, score, skipped, completedMovieTitles, actions, currentMovie, onGameEnd, playFinish])
+  }, [isActive, timeRemaining, score, skipped, completedMovieTitles, actions, currentMovie, onGameEnd])
 
   const getNextMovie = useCallback((): string => {
     const pool = selectNextMoviePool(
