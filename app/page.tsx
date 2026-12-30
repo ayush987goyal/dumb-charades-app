@@ -31,6 +31,7 @@ import {
   createId,
   getTeamScores,
 } from "@/lib/rounds"
+import { primeGameSounds } from "@/lib/sound"
 import type {
   ActiveGameSession,
   ActiveTurnSnapshot,
@@ -261,6 +262,9 @@ export default function Home() {
     if (!resumableSession) return
     // Session is already persisted in storage; skip an immediate redundant full-session rewrite.
     skipNextSessionSaveRef.current = true
+    if (resumableSession.screen === "playing") {
+      primeGameSounds()
+    }
     setGameConfig(resumableSession.gameConfig)
     setSessionSeenMovieTitles(new Set(resumableSession.sessionSeenMovieTitles))
     setCurrentPlayerId(resumableSession.currentPlayerId)

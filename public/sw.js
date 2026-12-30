@@ -1,16 +1,18 @@
 // Dumb Charades PWA Service Worker
 // Update strategy (safe for frequent Vercel deploys):
-// - HTML navigations: Network-First (online users always get the latest deployment; falls back to cache offline).
+// - HTML navigations: Network-First with a 1500ms Lie-Fi timeout fallback when a cached page exists
+//   (healthy online visits get the latest deployment; offline/stalled networks fall back quickly to cache).
 // - /_next/static/* (content-hashed immutable chunks & self-hosted fonts): Cache-First with bounded pruning.
-// - Audio (.mp3), icons & manifest: Precached + Stale-While-Revalidate, with offline Range-request support for Safari/iOS.
+// - Audio (.mp3), icons & manifest: Precached + Cache-First (versioned by CACHE_VERSION), with Cache-First Range-request support for Safari/iOS.
 
-const CACHE_VERSION = "v2"
+const CACHE_VERSION = "v3"
 const PAGES_CACHE = `charades-pages-${CACHE_VERSION}`
 // Unversioned because /_next/static/* files are content-hashed; keeps open tabs' lazy chunks intact across CACHE_VERSION bumps.
 const STATIC_CACHE = "charades-static"
 const ASSETS_CACHE = `charades-assets-${CACHE_VERSION}`
 const ACTIVE_CACHES = new Set([PAGES_CACHE, STATIC_CACHE, ASSETS_CACHE])
 const MAX_STATIC_ENTRIES = 80
+const NAVIGATION_TIMEOUT_MS = 1500
 
 const PRECACHE_ASSETS = [
   "/manifest.json",
@@ -30,7 +32,7 @@ self.addEventListener("install", (event) => {
       await Promise.all(
         PRECACHE_ASSETS.map(async (assetUrl) => {
           try {
-            const res = await fetch(assetUrl, { cache: "no-store" })
+            const res = await fetch(assetUrl)
             if (res.ok && res.status === 200) {
               await assetsCache.put(assetUrl, res)
             }
@@ -42,7 +44,7 @@ self.addEventListener("install", (event) => {
 
       // Cache the home shell so offline navigation works right after install.
       try {
-        const homeRes = await fetch("/", { cache: "no-store" })
+        const homeRes = await fetch("/")
         if (homeRes.ok && homeRes.status === 200) {
           const pagesCache = await caches.open(PAGES_CACHE)
           await pagesCache.put("/", homeRes)
@@ -96,19 +98,18 @@ self.addEventListener("message", (event) => {
         ),
       ]
 
+      let addedCount = 0
       await Promise.all(
         uniqueUrls.map(async (url) => {
           try {
             const existing = await cache.match(url)
             if (existing) {
-              // Refresh insertion order so active chunks move to the newest end before trimCache runs.
-              await cache.delete(url)
-              await cache.put(url, existing)
               return
             }
             const res = await fetch(url)
             if (res.ok && res.status === 200) {
               await cache.put(url, res)
+              addedCount++
             }
           } catch {
             // Best-effort warming; ignore individual failures
@@ -116,7 +117,9 @@ self.addEventListener("message", (event) => {
         }),
       )
 
-      await trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES)
+      if (addedCount > 0) {
+        await trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES)
+      }
     })(),
   )
 })
@@ -136,8 +139,8 @@ async function buildRangeResponse(cachedResponse, rangeHeader) {
     return cachedResponse
   }
 
-  const buffer = await cachedResponse.arrayBuffer()
-  const totalLength = buffer.byteLength
+  const blob = await cachedResponse.blob()
+  const totalLength = blob.size
 
   let start
   let end
@@ -164,10 +167,10 @@ async function buildRangeResponse(cachedResponse, rangeHeader) {
     })
   }
 
-  const sliced = buffer.slice(start, end + 1)
+  const sliced = blob.slice(start, end + 1, cachedResponse.headers.get("content-type") || blob.type)
   const headers = new Headers(cachedResponse.headers)
   headers.set("Content-Range", `bytes ${start}-${end}/${totalLength}`)
-  headers.set("Content-Length", String(sliced.byteLength))
+  headers.set("Content-Length", String(sliced.size))
   headers.set("Accept-Ranges", "bytes")
 
   return new Response(sliced, {
@@ -192,8 +195,29 @@ async function handleNavigation(event, request) {
     return undefined
   }
 
+  const cached = await matchCachedPage()
+  let controller
+  let timeoutId
+
+  const fetchNetwork = () => {
+    if (!cached || typeof AbortController === "undefined") {
+      return fetch(request)
+    }
+    controller = new AbortController()
+    const networkPromise = fetch(request, { signal: controller.signal, redirect: "manual" })
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => {
+        controller.abort()
+        reject(new Error("Navigation network timeout"))
+      }, NAVIGATION_TIMEOUT_MS)
+    })
+    return Promise.race([networkPromise, timeoutPromise])
+  }
+
   try {
-    const networkResponse = await fetch(request)
+    const networkResponse = await fetchNetwork()
+    if (timeoutId !== undefined) clearTimeout(timeoutId)
+
     if (networkResponse.ok && networkResponse.status === 200) {
       event.waitUntil(cache.put(cacheKey, networkResponse.clone()).catch(() => {}))
       return networkResponse
@@ -202,11 +226,11 @@ async function handleNavigation(event, request) {
       return networkResponse
     }
     // Fall back to cached page only on 5xx / proxy gateway errors.
-    const fallback = await matchCachedPage()
-    if (fallback) return fallback
+    if (cached) return cached
     return networkResponse
   } catch {
-    return (await matchCachedPage()) || Response.error()
+    if (timeoutId !== undefined) clearTimeout(timeoutId)
+    return cached || Response.error()
   }
 }
 
@@ -232,36 +256,37 @@ async function handleImmutableStatic(event, request) {
 }
 
 async function handleRangeRequest(request) {
+  const cache = await caches.open(ASSETS_CACHE)
+  const cached = await cache.match(request.url, { ignoreSearch: true })
+  if (cached) {
+    return buildRangeResponse(cached, request.headers.get("range") || "")
+  }
+
   try {
     const networkResponse = await fetch(request)
     if (networkResponse.ok) return networkResponse
   } catch {
-    // Fall through to cached audio range slice below
+    // Asset is not cached and network failed
   }
-  const cache = await caches.open(ASSETS_CACHE)
-  const cached = await cache.match(request.url, { ignoreSearch: true })
-  if (!cached) return Response.error()
-  return buildRangeResponse(cached, request.headers.get("range") || "")
+  return Response.error()
 }
 
 async function handleAsset(event, request) {
   const cache = await caches.open(ASSETS_CACHE)
   const cached = await cache.match(request)
-
-  const updateCache = fetch(request)
-    .then(async (networkResponse) => {
-      if (networkResponse.ok && networkResponse.status === 200) {
-        await cache.put(request, networkResponse.clone()).catch(() => {})
-      }
-      return networkResponse
-    })
-    .catch(() => null)
-
   if (cached) {
-    event.waitUntil(updateCache)
     return cached
   }
-  return (await updateCache) || Response.error()
+
+  try {
+    const networkResponse = await fetch(request)
+    if (networkResponse.ok && networkResponse.status === 200) {
+      event.waitUntil(cache.put(request, networkResponse.clone()).catch(() => {}))
+    }
+    return networkResponse
+  } catch {
+    return Response.error()
+  }
 }
 
 self.addEventListener("fetch", (event) => {
