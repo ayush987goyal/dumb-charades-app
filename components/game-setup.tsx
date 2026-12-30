@@ -551,6 +551,7 @@ export function GameSetup({
                   {idx > 0 && <span aria-hidden="true">·</span>}
                   <Link
                     href={`/movies/${page.slug}`}
+                    prefetch={false}
                     className="font-medium text-primary-soft hover:text-primary hover:underline transition-colors"
                   >
                     {page.shortLabel}
