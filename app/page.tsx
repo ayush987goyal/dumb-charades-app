@@ -17,12 +17,13 @@ import {
 } from "@/components/ui/alert-dialog"
 import {
   getCompletedMovies,
-  addCompletedMovies,
-  removeCompletedMovies,
+  saveCompletedMovies,
   getActiveSession,
   saveActiveSession,
   clearActiveSession,
+  clearActiveTurn,
 } from "@/lib/storage"
+import { getMoviesByCategories } from "@/lib/movies"
 import {
   aggregatePlayerStandings,
   buildRoundOrder,
@@ -43,16 +44,17 @@ import type {
   TurnRecord,
 } from "@/lib/types"
 
+const RESULTS_PERSIST_DEBOUNCE_MS = 250
+
 export default function Home() {
   const [screen, setScreen] = useState<GameScreen>("setup")
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null)
   const [playerName, setPlayerName] = useState<string>("")
   const [gameConfig, setGameConfig] = useState<GameConfig | null>(null)
   const [gameResults, setGameResults] = useState<GameResultsSnapshot | null>(null)
-  const [activeTurn, setActiveTurn] = useState<ActiveTurnSnapshot | null>(null)
   const [resumableSession, setResumableSession] = useState<ActiveGameSession | null>(null)
-  const [globalCompletedMovieTitles, setGlobalCompletedMovieTitles] = useState<Set<string>>(new Set())
-  const [sessionSeenMovieTitles, setSessionSeenMovieTitles] = useState<Set<string>>(new Set())
+  const [globalCompletedMovieTitles, setGlobalCompletedMovieTitles] = useState<Set<string>>(() => new Set())
+  const [sessionSeenMovieTitles, setSessionSeenMovieTitles] = useState<Set<string>>(() => new Set())
   const [roster, setRoster] = useState<RosterPlayer[]>([])
   const [turns, setTurns] = useState<TurnRecord[]>([])
   const [currentTeam, setCurrentTeam] = useState<TeamId>("A")
@@ -62,11 +64,62 @@ export default function Home() {
   const [isNewGameDialogOpen, setIsNewGameDialogOpen] = useState(false)
   const [isPlayAgainDialogOpen, setIsPlayAgainDialogOpen] = useState(false)
   const [isHydrated, setIsHydrated] = useState(false)
+
   const restoredTurnRef = useRef<ActiveTurnSnapshot | null>(null)
+  const globalCompletedRef = useRef<Set<string>>(globalCompletedMovieTitles)
+  const latestSessionPayloadRef = useRef<Omit<ActiveGameSession, "version" | "savedAt"> | null>(null)
+  const skipNextSessionSaveRef = useRef(false)
+  const deferSessionSaveRef = useRef(false)
+  const pendingHistorySaveRef = useRef(false)
+  const pendingSessionSaveRef = useRef(false)
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const cancelPendingPersistTimer = useCallback(() => {
+    if (persistTimerRef.current !== null) {
+      clearTimeout(persistTimerRef.current)
+      persistTimerRef.current = null
+    }
+  }, [])
+
+  const flushPendingHistory = useCallback((syncReactState = true) => {
+    if (pendingHistorySaveRef.current) {
+      pendingHistorySaveRef.current = false
+      const latest = globalCompletedRef.current
+      saveCompletedMovies(Array.from(latest))
+      if (syncReactState) {
+        setGlobalCompletedMovieTitles(latest)
+      }
+    }
+  }, [])
+
+  const flushPendingPersistence = useCallback(
+    (syncReactState = true) => {
+      cancelPendingPersistTimer()
+      flushPendingHistory(syncReactState)
+      if (pendingSessionSaveRef.current) {
+        pendingSessionSaveRef.current = false
+        const payload = latestSessionPayloadRef.current
+        if (payload) {
+          saveActiveSession(payload)
+        }
+      }
+    },
+    [cancelPendingPersistTimer, flushPendingHistory],
+  )
+
+  const scheduleDebouncedFlush = useCallback(() => {
+    cancelPendingPersistTimer()
+    persistTimerRef.current = setTimeout(() => {
+      persistTimerRef.current = null
+      flushPendingPersistence(true)
+    }, RESULTS_PERSIST_DEBOUNCE_MS)
+  }, [cancelPendingPersistTimer, flushPendingPersistence])
 
   useEffect(() => {
     const completed = getCompletedMovies()
-    setGlobalCompletedMovieTitles(new Set(completed))
+    const completedSet = new Set(completed)
+    globalCompletedRef.current = completedSet
+    setGlobalCompletedMovieTitles(completedSet)
 
     const saved = getActiveSession()
     if (saved && (saved.turns.length > 0 || saved.screen === "playing" || saved.screen === "results")) {
@@ -76,18 +129,44 @@ export default function Home() {
     setIsHydrated(true)
   }, [])
 
+  // Flush any debounced Results persistence synchronously if the user reloads, navigates away, or backgrounds the tab.
+  useEffect(() => {
+    const handlePageHide = () => {
+      flushPendingPersistence(false)
+    }
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushPendingPersistence(true)
+      }
+    }
+
+    window.addEventListener("pagehide", handlePageHide)
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      flushPendingPersistence(false)
+    }
+  }, [flushPendingPersistence])
+
+  const sessionSeenArray = useMemo(() => Array.from(sessionSeenMovieTitles), [sessionSeenMovieTitles])
+
   // Persist active session once gameplay has started (or turns exist) so refreshes offer 1-tap Resume on Setup.
   useEffect(() => {
     if (!isHydrated) return
-    if (screen === "setup" || !gameConfig) return
+    if (screen === "setup" || !gameConfig) {
+      latestSessionPayloadRef.current = null
+      return
+    }
 
-    const hasMeaningfulProgress =
-      turns.length > 0 || screen === "results" || (screen === "playing" && activeTurn !== null)
-    if (!hasMeaningfulProgress) return
+    const hasMeaningfulProgress = turns.length > 0 || screen === "results" || screen === "playing"
+    if (!hasMeaningfulProgress) {
+      latestSessionPayloadRef.current = null
+      return
+    }
 
-    const persistScreen = screen === "playing" && !activeTurn ? "playerEntry" : screen
-    saveActiveSession({
-      screen: persistScreen,
+    const payload: Omit<ActiveGameSession, "version" | "savedAt"> = {
+      screen,
       gameConfig,
       currentPlayerId,
       playerName,
@@ -98,9 +177,25 @@ export default function Home() {
       roundQueue,
       queueIndex,
       gameResults,
-      activeTurn: persistScreen === "playing" ? activeTurn : null,
-      sessionSeenMovieTitles: Array.from(sessionSeenMovieTitles),
-    })
+      activeTurn: null,
+      sessionSeenMovieTitles: sessionSeenArray,
+    }
+    latestSessionPayloadRef.current = payload
+
+    if (skipNextSessionSaveRef.current) {
+      skipNextSessionSaveRef.current = false
+      return
+    }
+
+    if (deferSessionSaveRef.current) {
+      deferSessionSaveRef.current = false
+      pendingSessionSaveRef.current = true
+      scheduleDebouncedFlush()
+      return
+    }
+
+    pendingSessionSaveRef.current = false
+    saveActiveSession(payload)
   }, [
     isHydrated,
     screen,
@@ -114,9 +209,14 @@ export default function Home() {
     roundQueue,
     queueIndex,
     gameResults,
-    activeTurn,
-    sessionSeenMovieTitles,
+    sessionSeenArray,
+    scheduleDebouncedFlush,
   ])
+
+  const availableMovies = useMemo(
+    () => (gameConfig ? getMoviesByCategories(gameConfig.categories) : []),
+    [gameConfig],
+  )
 
   const standings = useMemo(() => aggregatePlayerStandings(turns), [turns])
   const teamScores = useMemo(
@@ -130,7 +230,16 @@ export default function Home() {
   const nextScheduledPlayer =
     !isDiscoveryRound && !isRoundComplete ? (roundQueue[queueIndex + 1] ?? null) : null
 
+  const handleHistoryCleared = useCallback(() => {
+    const empty = new Set<string>()
+    globalCompletedRef.current = empty
+    pendingHistorySaveRef.current = false
+    setGlobalCompletedMovieTitles(empty)
+  }, [])
+
   const handleStartGame = (config: GameConfig) => {
+    cancelPendingPersistTimer()
+    pendingSessionSaveRef.current = false
     clearActiveSession()
     setResumableSession(null)
     setGameConfig(config)
@@ -144,13 +253,14 @@ export default function Home() {
     setCurrentRound(1)
     setRoundQueue([])
     setQueueIndex(0)
-    setActiveTurn(null)
     restoredTurnRef.current = null
     setScreen("playerEntry")
   }
 
   const handleResumeSession = () => {
     if (!resumableSession) return
+    // Session is already persisted in storage; skip an immediate redundant full-session rewrite.
+    skipNextSessionSaveRef.current = true
     setGameConfig(resumableSession.gameConfig)
     setSessionSeenMovieTitles(new Set(resumableSession.sessionSeenMovieTitles))
     setCurrentPlayerId(resumableSession.currentPlayerId)
@@ -162,7 +272,6 @@ export default function Home() {
     setRoundQueue(resumableSession.roundQueue)
     setQueueIndex(resumableSession.queueIndex)
     setGameResults(resumableSession.gameResults)
-    setActiveTurn(resumableSession.activeTurn)
     restoredTurnRef.current = resumableSession.activeTurn
     setScreen(resumableSession.screen)
     setResumableSession(null)
@@ -182,7 +291,6 @@ export default function Home() {
     setRoster((prev) => [...prev, newPlayer])
     setCurrentPlayerId(newPlayer.id)
     setPlayerName(newPlayer.name)
-    setActiveTurn(null)
     restoredTurnRef.current = null
     setScreen("playing")
   }
@@ -194,7 +302,6 @@ export default function Home() {
     if (scheduledPlayer.team) {
       setCurrentTeam(scheduledPlayer.team)
     }
-    setActiveTurn(null)
     restoredTurnRef.current = null
     setScreen("playing")
   }
@@ -235,14 +342,9 @@ export default function Home() {
     if (effectiveTeam) {
       setCurrentTeam(effectiveTeam)
     }
-    setActiveTurn(null)
     restoredTurnRef.current = null
     setScreen("playing")
   }
-
-  const handleTurnStateChange = useCallback((snapshot: ActiveTurnSnapshot) => {
-    setActiveTurn(snapshot)
-  }, [])
 
   const handleGameEnd = useCallback(
     (
@@ -253,7 +355,7 @@ export default function Home() {
       roundMovies: RoundMovieEntry[],
     ) => {
       const playerId = currentPlayerId ?? createId("p")
-      setActiveTurn(null)
+      clearActiveTurn()
       restoredTurnRef.current = null
       setGameResults({ playerId, score, skipped, total, roundMovies })
 
@@ -271,10 +373,33 @@ export default function Home() {
       }
       setTurns((prev) => [...prev, newTurn])
 
-      const newCompletedTitles = Array.from(completedMovieTitles)
-      addCompletedMovies(newCompletedTitles)
-      setGlobalCompletedMovieTitles((prev) => new Set([...prev, ...completedMovieTitles]))
-      setSessionSeenMovieTitles((prev) => new Set([...prev, ...roundMovies.map((entry) => entry.movie)]))
+      if (completedMovieTitles.size > 0) {
+        const nextCompleted = new Set(globalCompletedRef.current)
+        let changed = false
+        for (const title of completedMovieTitles) {
+          if (!nextCompleted.has(title)) {
+            nextCompleted.add(title)
+            changed = true
+          }
+        }
+        if (changed) {
+          globalCompletedRef.current = nextCompleted
+          setGlobalCompletedMovieTitles(nextCompleted)
+          pendingHistorySaveRef.current = false
+          saveCompletedMovies(Array.from(nextCompleted))
+        }
+      }
+
+      if (roundMovies.length > 0) {
+        setSessionSeenMovieTitles((prev) => {
+          const next = new Set(prev)
+          for (let i = 0; i < roundMovies.length; i++) {
+            next.add(roundMovies[i].movie)
+          }
+          return next
+        })
+      }
+
       setScreen("results")
     },
     [currentPlayerId, playerName, gameConfig?.gameMode, currentTeam, currentRound],
@@ -292,40 +417,89 @@ export default function Home() {
       idx === index ? { ...entry, result: nextResult } : entry,
     )
 
-    const score = updatedMovies.filter((m) => m.result === "got").length
-    const skipped = updatedMovies.filter((m) => m.result === "skip").length
+    let score = 0
+    let skipped = 0
+    for (let i = 0; i < updatedMovies.length; i++) {
+      const outcome = updatedMovies[i].result
+      if (outcome === "got") score += 1
+      else if (outcome === "skip") skipped += 1
+    }
     const total = score + skipped
     const accuracy = total > 0 ? Math.round((score / total) * 100) : 0
 
-    setGameResults({ ...gameResults, score, skipped, total, roundMovies: updatedMovies })
+    const nextGameResults: GameResultsSnapshot = {
+      ...gameResults,
+      score,
+      skipped,
+      total,
+      roundMovies: updatedMovies,
+    }
+
+    // Defer session & history writes via debounce so rapid toggles stay instant with zero storage RMW.
+    deferSessionSaveRef.current = true
+    pendingSessionSaveRef.current = true
+
+    if (latestSessionPayloadRef.current) {
+      const prevTurns = latestSessionPayloadRef.current.turns
+      let nextTurns = prevTurns
+      if (prevTurns.length > 0) {
+        nextTurns = prevTurns.slice()
+        nextTurns[nextTurns.length - 1] = {
+          ...nextTurns[nextTurns.length - 1],
+          score,
+          skipped,
+          total,
+          accuracy,
+        }
+      }
+      latestSessionPayloadRef.current = {
+        ...latestSessionPayloadRef.current,
+        gameResults: nextGameResults,
+        turns: nextTurns,
+      }
+    }
+
+    setGameResults(nextGameResults)
 
     // Keep the current turn's record in sync so cumulative player & team standings update immediately.
     setTurns((prev) => {
       if (prev.length === 0) return prev
-      const next = [...prev]
+      const next = prev.slice()
       next[next.length - 1] = { ...next[next.length - 1], score, skipped, total, accuracy }
       return next
     })
 
-    // Sync permanent history when a movie is promoted to or demoted from "got".
+    // Batch permanent history updates into a single detached Set per toggle burst; debounced/exit flush syncs state & storage once.
     if (nextResult === "got") {
-      addCompletedMovies([target.movie])
-      setGlobalCompletedMovieTitles((prev) => new Set([...prev, target.movie]))
+      if (!globalCompletedRef.current.has(target.movie)) {
+        if (!pendingHistorySaveRef.current) {
+          globalCompletedRef.current = new Set(globalCompletedRef.current)
+        }
+        globalCompletedRef.current.add(target.movie)
+        pendingHistorySaveRef.current = true
+      }
     } else if (target.result === "got") {
-      removeCompletedMovies([target.movie])
-      setGlobalCompletedMovieTitles((prev) => {
-        const next = new Set(prev)
-        next.delete(target.movie)
-        return next
-      })
+      if (globalCompletedRef.current.has(target.movie)) {
+        if (!pendingHistorySaveRef.current) {
+          globalCompletedRef.current = new Set(globalCompletedRef.current)
+        }
+        globalCompletedRef.current.delete(target.movie)
+        pendingHistorySaveRef.current = true
+      }
     }
+
+    scheduleDebouncedFlush()
   }
 
   const handleNextPlayer = () => {
+    cancelPendingPersistTimer()
+    flushPendingHistory()
+    pendingSessionSaveRef.current = false
+    clearActiveTurn()
+
     setPlayerName("")
     setCurrentPlayerId(null)
     setGameResults(null)
-    setActiveTurn(null)
     restoredTurnRef.current = null
 
     if (isDiscoveryRound) {
@@ -348,13 +522,17 @@ export default function Home() {
     const nextQueue = buildRoundOrder(roster, gameConfig.gameMode)
     if (nextQueue.length === 0) return
 
+    cancelPendingPersistTimer()
+    flushPendingHistory()
+    pendingSessionSaveRef.current = false
+    clearActiveTurn()
+
     setCurrentRound((prev) => prev + 1)
     setRoundQueue(nextQueue)
     setQueueIndex(0)
     setCurrentPlayerId(null)
     setPlayerName("")
     setGameResults(null)
-    setActiveTurn(null)
     restoredTurnRef.current = null
     if (nextQueue[0]?.team) {
       setCurrentTeam(nextQueue[0].team)
@@ -365,6 +543,9 @@ export default function Home() {
   const confirmPlayAgainSamePlayers = () => {
     if (!gameConfig) return
     const freshQueue = buildRoundOrder(roster, gameConfig.gameMode)
+    cancelPendingPersistTimer()
+    flushPendingHistory()
+    pendingSessionSaveRef.current = false
     setIsPlayAgainDialogOpen(false)
     clearActiveSession()
     setSessionSeenMovieTitles(new Set())
@@ -375,7 +556,6 @@ export default function Home() {
     setCurrentPlayerId(null)
     setPlayerName("")
     setGameResults(null)
-    setActiveTurn(null)
     restoredTurnRef.current = null
     if (freshQueue[0]?.team) {
       setCurrentTeam(freshQueue[0].team)
@@ -384,6 +564,9 @@ export default function Home() {
   }
 
   const resetToSetup = () => {
+    cancelPendingPersistTimer()
+    flushPendingHistory()
+    pendingSessionSaveRef.current = false
     setIsNewGameDialogOpen(false)
     clearActiveSession()
     setResumableSession(null)
@@ -394,7 +577,6 @@ export default function Home() {
     setPlayerName("")
     setGameConfig(null)
     setGameResults(null)
-    setActiveTurn(null)
     restoredTurnRef.current = null
     setCurrentTeam("A")
     setCurrentRound(1)
@@ -416,7 +598,8 @@ export default function Home() {
       {screen === "setup" && (
         <GameSetup
           onStartGame={handleStartGame}
-          onHistoryCleared={() => setGlobalCompletedMovieTitles(new Set())}
+          completedCount={globalCompletedMovieTitles.size}
+          onHistoryCleared={handleHistoryCleared}
           resumableSession={resumableSession}
           onResumeSession={handleResumeSession}
           onDiscardSession={handleDiscardSession}
@@ -441,11 +624,11 @@ export default function Home() {
       {screen === "playing" && gameConfig && (
         <GamePlay
           config={gameConfig}
+          availableMovies={availableMovies}
           onGameEnd={handleGameEnd}
           globalCompletedMovieTitles={globalCompletedMovieTitles}
           sessionSeenMovieTitles={sessionSeenMovieTitles}
           initialTurn={restoredTurnRef.current}
-          onTurnStateChange={handleTurnStateChange}
         />
       )}
       {screen === "results" && gameResults && gameConfig && (

@@ -121,3 +121,125 @@ export function selectNextMoviePool(
 
   return availableMovies
 }
+
+export interface MovieDeck {
+  draw: () => string
+  returnToDeck: (movie: string) => void
+}
+
+function shuffleInPlace<T>(items: T[]): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = items[i]
+    items[i] = items[j]
+    items[j] = tmp
+  }
+  return items
+}
+
+function insertAtRandomIndex(items: string[], movie: string): void {
+  const idx = Math.floor(Math.random() * (items.length + 1))
+  if (idx === items.length) {
+    items.push(movie)
+  } else {
+    items.push(items[idx])
+    items[idx] = movie
+  }
+}
+
+/**
+ * Pre-shuffles the eligible movies once per turn for O(1) card draws and O(1) Undo returns,
+ * preserving the exact 4-tier fallback cascade of `selectNextMoviePool`:
+ * 1. Unseen & uncompleted (`!globalCompleted && !sessionSeen && !shownInThisTurn`)
+ * 2. Earlier-round seen & uncompleted (`!globalCompleted && sessionSeen && !shownInThisTurn`)
+ * 3. Any uncompleted movie (`!globalCompleted`)
+ * 4. All available movies (`availableMovies`)
+ */
+export function createMovieDeck(
+  availableMovies: string[],
+  globalCompleted: Set<string>,
+  sessionSeen: Set<string>,
+  shownInThisTurn: Set<string> = new Set(),
+): MovieDeck {
+  const tier1: string[] = []
+  const tier2: string[] = []
+  const allUncompleted: string[] = []
+  const queued = new Set<string>()
+
+  for (let i = 0; i < availableMovies.length; i++) {
+    const movie = availableMovies[i]
+    if (!globalCompleted.has(movie)) {
+      allUncompleted.push(movie)
+      if (!shownInThisTurn.has(movie)) {
+        if (!sessionSeen.has(movie)) {
+          tier1.push(movie)
+        } else {
+          tier2.push(movie)
+        }
+        queued.add(movie)
+      }
+    }
+  }
+
+  shuffleInPlace(tier1)
+  let tier2Shuffled = false
+  let tier3Deck: string[] | null = null
+  let tier3Cursor = 0
+  let tier4Deck: string[] | null = null
+  let tier4Cursor = 0
+
+  return {
+    draw(): string {
+      if (tier1.length > 0) {
+        const movie = tier1.pop()!
+        queued.delete(movie)
+        return movie
+      }
+
+      if (tier2.length > 0) {
+        if (!tier2Shuffled) {
+          shuffleInPlace(tier2)
+          tier2Shuffled = true
+        }
+        const movie = tier2.pop()!
+        queued.delete(movie)
+        return movie
+      }
+
+      if (allUncompleted.length > 0) {
+        if (!tier3Deck) {
+          tier3Deck = shuffleInPlace(allUncompleted.slice())
+          tier3Cursor = 0
+        } else if (tier3Cursor >= tier3Deck.length) {
+          shuffleInPlace(tier3Deck)
+          tier3Cursor = 0
+        }
+        return tier3Deck[tier3Cursor++]
+      }
+
+      if (availableMovies.length === 0) return ""
+      if (!tier4Deck) {
+        tier4Deck = shuffleInPlace(availableMovies.slice())
+        tier4Cursor = 0
+      } else if (tier4Cursor >= tier4Deck.length) {
+        shuffleInPlace(tier4Deck)
+        tier4Cursor = 0
+      }
+      return tier4Deck[tier4Cursor++]
+    },
+
+    returnToDeck(movie: string): void {
+      if (!movie || globalCompleted.has(movie) || queued.has(movie)) return
+      if (!sessionSeen.has(movie)) {
+        insertAtRandomIndex(tier1, movie)
+      } else {
+        if (!tier2Shuffled && tier2.length > 1) {
+          shuffleInPlace(tier2)
+          tier2Shuffled = true
+        }
+        insertAtRandomIndex(tier2, movie)
+      }
+      queued.add(movie)
+    },
+  }
+}
