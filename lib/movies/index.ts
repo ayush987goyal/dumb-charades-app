@@ -41,13 +41,21 @@ export function getTotalMovieCount(): number {
   return cachedTotalMovieCount
 }
 
+const moviesByCategoriesCache = new Map<string, string[]>()
+
 export function getMoviesByCategories(categories: MovieCategory[]): string[] {
+  const key = [...new Set(categories)].sort().join(",")
+  const cached = moviesByCategoriesCache.get(key)
+  if (cached) return cached
+
   const movies = new Set<string>()
   categories.forEach((category) => {
     MOVIES_BY_CATEGORY[category].forEach((movie) => movies.add(movie))
   })
   // A Set keeps a title that sits in two selected categories from being drawn twice as often.
-  return [...movies]
+  const deduped = [...movies]
+  moviesByCategoriesCache.set(key, deduped)
+  return deduped
 }
 
 export function getRandomMovie(movies: string[]): string {

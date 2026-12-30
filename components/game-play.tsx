@@ -1,18 +1,20 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Undo2 } from "lucide-react"
 import type { ActiveTurnSnapshot, GameConfig, RoundMovieEntry, TurnAction } from "@/lib/types"
-import { getMoviesByCategories, getRandomMovie } from "@/lib/movies"
-import { selectNextMoviePool } from "@/lib/rounds"
+import { getMoviesByCategories } from "@/lib/movies"
+import { createMovieDeck, type MovieDeck } from "@/lib/rounds"
+import { saveActiveTurn } from "@/lib/storage"
 import { triggerHaptic, requestScreenWakeLock } from "@/lib/haptics"
 import { countWords } from "@/lib/word-count"
-import useSound from "use-sound"
+import { primeGameSounds, playWarningSound, playFinishSound } from "@/lib/sound"
 
 interface GamePlayProps {
   config: GameConfig
+  availableMovies?: string[]
   onGameEnd: (
     score: number,
     skipped: number,
@@ -28,6 +30,7 @@ interface GamePlayProps {
 
 export function GamePlay({
   config,
+  availableMovies: availableMoviesProp,
   onGameEnd,
   globalCompletedMovieTitles,
   sessionSeenMovieTitles,
@@ -38,13 +41,32 @@ export function GamePlay({
   const initialRemaining = Math.max(0, Math.ceil((initialEndTime - Date.now()) / 1000))
   const restoredExpiredRef = useRef(Boolean(initialTurn && initialRemaining === 0))
 
-  const [availableMovies, setAvailableMovies] = useState<string[]>([])
-  const [currentMovie, setCurrentMovie] = useState<string>(() => initialTurn?.currentMovie ?? "")
+  const availableMovies = useMemo(
+    () => availableMoviesProp ?? getMoviesByCategories(config.categories),
+    [availableMoviesProp, config.categories],
+  )
+
+  // Synchronously initialize the pre-shuffled deck and first card to avoid a "Loading movies..." flash.
+  const [initialDeckState] = useState(() => {
+    const initialShown = new Set<string>(
+      initialTurn?.shownInThisTurn ?? (initialTurn?.currentMovie ? [initialTurn.currentMovie] : []),
+    )
+    const deck = createMovieDeck(availableMovies, globalCompletedMovieTitles, sessionSeenMovieTitles, initialShown)
+    if (initialTurn?.currentMovie) {
+      return { deck, firstMovie: initialTurn.currentMovie, initialShown }
+    }
+    const firstMovie = deck.draw()
+    if (firstMovie) {
+      initialShown.add(firstMovie)
+    }
+    return { deck, firstMovie, initialShown }
+  })
+
+  const deckRef = useRef<MovieDeck>(initialDeckState.deck)
+  const shownInThisTurnRef = useRef<Set<string>>(initialDeckState.initialShown)
+  const [currentMovie, setCurrentMovie] = useState<string>(initialDeckState.firstMovie)
   const [completedMovieTitles, setCompletedMovieTitles] = useState<Set<string>>(
     () => new Set(initialTurn?.completedMovieTitles ?? []),
-  )
-  const [shownInThisTurn, setShownInThisTurn] = useState<Set<string>>(
-    () => new Set(initialTurn?.shownInThisTurn ?? (initialTurn?.currentMovie ? [initialTurn.currentMovie] : [])),
   )
   const [score, setScore] = useState(() => initialTurn?.score ?? 0)
   const [skipped, setSkipped] = useState(() => initialTurn?.skipped ?? 0)
@@ -52,17 +74,18 @@ export function GamePlay({
   const [isActive, setIsActive] = useState(initialRemaining > 0)
   const [actions, setActions] = useState<TurnAction[]>(() => initialTurn?.actions ?? [])
   const endTimeRef = useRef<number>(initialEndTime)
-  const initializedMovieRef = useRef<boolean>(Boolean(initialTurn?.currentMovie))
   const lastWarningSecondRef = useRef<number | null>(null)
   const warningPlayedRef = useRef(initialRemaining < 10)
   const finalPlayedRef = useRef(false)
+  const finishTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const [playWarning] = useSound("/warning.mp3")
-  const [playFinish] = useSound("/finish.mp3")
-  const playWarningRef = useRef(playWarning)
-  playWarningRef.current = playWarning
   const onTurnStateChangeRef = useRef(onTurnStateChange)
   onTurnStateChangeRef.current = onTurnStateChange
+
+  // Ensure sound effects are fetched and decoded once per session (idempotent).
+  useEffect(() => {
+    primeGameSounds()
+  }, [])
 
   // Acquire Screen Wake Lock and re-acquire it if the tab returns from background.
   useEffect(() => {
@@ -96,56 +119,60 @@ export function GamePlay({
     }
   }, [])
 
+  // Persist only the small active-turn snapshot directly to its dedicated storage key so taps never rewrite the full session or re-render Home.
   useEffect(() => {
-    const movies = getMoviesByCategories(config.categories)
-    setAvailableMovies(movies)
-    if (movies.length > 0 && !initializedMovieRef.current) {
-      initializedMovieRef.current = true
-      const pool = selectNextMoviePool(movies, globalCompletedMovieTitles, sessionSeenMovieTitles, new Set())
-      const firstMovie = getRandomMovie(pool)
-      setCurrentMovie(firstMovie)
-      setShownInThisTurn(new Set([firstMovie]))
-    }
-  }, [config.categories, globalCompletedMovieTitles, sessionSeenMovieTitles])
-
-  // Persist live turn state so an accidental mobile refresh resumes mid-round cleanly.
-  useEffect(() => {
-    if (!currentMovie || !onTurnStateChangeRef.current) return
-    onTurnStateChangeRef.current({
+    if (!currentMovie) return
+    const snapshot: ActiveTurnSnapshot = {
       currentMovie,
       score,
       skipped,
       endTimeMs: endTimeRef.current,
       actions,
       completedMovieTitles: Array.from(completedMovieTitles),
-      shownInThisTurn: Array.from(shownInThisTurn),
-    })
-  }, [currentMovie, score, skipped, actions, completedMovieTitles, shownInThisTurn])
+      shownInThisTurn: Array.from(shownInThisTurnRef.current),
+    }
+    saveActiveTurn(snapshot)
+    onTurnStateChangeRef.current?.(snapshot)
+  }, [currentMovie, score, skipped, actions, completedMovieTitles])
 
-  // Wall-clock countdown so timer stays accurate across sleeps/backgrounding without recreating intervals every second.
+  // Wall-clock countdown scheduled right after each whole-second boundary (1Hz) so timer stays drift-free across sleeps/backgrounding.
   useEffect(() => {
     if (!isActive) return
 
+    let timeoutId: ReturnType<typeof setTimeout> | null = null
+    let disposed = false
+
     const syncRemaining = () => {
-      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000))
+      if (disposed) return
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId)
+        timeoutId = null
+      }
+
+      const msLeft = endTimeRef.current - Date.now()
+      const remaining = Math.max(0, Math.ceil(msLeft / 1000))
       setTimeRemaining(remaining)
 
       if (remaining > 0 && remaining <= 10 && lastWarningSecondRef.current !== remaining) {
         lastWarningSecondRef.current = remaining
-        triggerHaptic("warning")
+        triggerHaptic("warning", { userGesture: false })
         if (remaining === 10 && !warningPlayedRef.current) {
-          playWarningRef.current()
+          playWarningSound()
           warningPlayedRef.current = true
         }
       }
 
       if (remaining <= 0) {
         setIsActive(false)
+        return
       }
+
+      const clampedMsLeft = Math.max(1, Math.ceil(msLeft))
+      const delay = ((clampedMsLeft - 1) % 1000) + 16
+      timeoutId = setTimeout(syncRemaining, delay)
     }
 
     syncRemaining()
-    const interval = setInterval(syncRemaining, 200)
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         syncRemaining()
@@ -154,10 +181,22 @@ export function GamePlay({
     document.addEventListener("visibilitychange", handleVisibilityChange)
 
     return () => {
-      clearInterval(interval)
+      disposed = true
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId)
+      }
       document.removeEventListener("visibilitychange", handleVisibilityChange)
     }
   }, [isActive])
+
+  useEffect(() => {
+    return () => {
+      if (finishTimeoutRef.current !== null) {
+        clearTimeout(finishTimeoutRef.current)
+        finishTimeoutRef.current = null
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!isActive && timeRemaining === 0 && !finalPlayedRef.current) {
@@ -174,35 +213,36 @@ export function GamePlay({
         return
       }
 
-      triggerHaptic("finish")
-      playFinish()
+      triggerHaptic("finish", { userGesture: false })
+      playFinishSound()
 
-      setTimeout(() => {
+      finishTimeoutRef.current = setTimeout(() => {
+        finishTimeoutRef.current = null
         onGameEnd(score, skipped, score + skipped, completedMovieTitles, roundMovies)
       }, 600)
     }
-  }, [isActive, timeRemaining, score, skipped, completedMovieTitles, actions, currentMovie, onGameEnd, playFinish])
+  }, [isActive, timeRemaining, score, skipped, completedMovieTitles, actions, currentMovie, onGameEnd])
 
   const getNextMovie = useCallback((): string => {
-    const pool = selectNextMoviePool(
-      availableMovies,
-      globalCompletedMovieTitles,
-      sessionSeenMovieTitles,
-      shownInThisTurn,
-    )
-    const newMovie = getRandomMovie(pool)
+    const newMovie = deckRef.current.draw()
     setCurrentMovie(newMovie)
-    setShownInThisTurn((prev) => new Set([...prev, newMovie]))
+    if (newMovie) {
+      shownInThisTurnRef.current.add(newMovie)
+    }
     return newMovie
-  }, [availableMovies, globalCompletedMovieTitles, sessionSeenMovieTitles, shownInThisTurn])
+  }, [])
 
   const recordAndAdvance = useCallback(
     (result: TurnAction["result"]) => {
       if (!currentMovie) return
       const movie = currentMovie
-      // Only guessed movies go into permanent history; skipped movies stay out of this turn via shownInThisTurn.
+      // Only guessed movies go into permanent history; skipped movies stay out of this turn via shownInThisTurnRef.
       if (result === "got") {
-        setCompletedMovieTitles((prev) => new Set([...prev, movie]))
+        setCompletedMovieTitles((prev) => {
+          const next = new Set(prev)
+          next.add(movie)
+          return next
+        })
       }
       const replacedBy = getNextMovie()
       setActions((prev) => [...prev, { movie, result, replacedBy }])
@@ -243,11 +283,8 @@ export function GamePlay({
     }
     // Return the card that replaced it to the deck so it can be drawn again later
     if (last.replacedBy !== last.movie) {
-      setShownInThisTurn((prev) => {
-        const next = new Set(prev)
-        next.delete(last.replacedBy)
-        return next
-      })
+      shownInThisTurnRef.current.delete(last.replacedBy)
+      deckRef.current.returnToDeck(last.replacedBy)
     }
     setCurrentMovie(last.movie)
   }, [actions, timeRemaining])
@@ -283,17 +320,17 @@ export function GamePlay({
           <div className="space-y-3 sm:space-y-4">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
+                className={`h-full w-full origin-left rounded-full will-change-transform transition-transform duration-1000 ease-linear ${
                   timeRemaining <= 10 ? "bg-destructive" : "bg-timer-bar"
                 }`}
-                style={{ width: `${Math.max(0, Math.min(100, remainingPercentage))}%` }}
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, remainingPercentage / 100))})` }}
               />
             </div>
 
             <div className="text-center">
               <span
-                className={`font-mono text-5xl sm:text-6xl font-bold tracking-tight tabular-nums leading-none ${
-                  timeRemaining <= 10 ? "text-destructive animate-pulse" : "text-foreground"
+                className={`inline-block font-mono text-5xl sm:text-6xl font-bold tracking-tight tabular-nums leading-none ${
+                  timeRemaining <= 10 ? "text-destructive animate-pulse will-change-opacity" : "text-foreground"
                 }`}
               >
                 {formatTime(timeRemaining)}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -28,7 +28,7 @@ import {
 } from "@/lib/movies/categories"
 import type { ActiveGameSession, GameConfig } from "@/lib/types"
 import { getTeamScores } from "@/lib/rounds"
-import { clearMovieHistory, getCompletedMovies } from "@/lib/storage"
+import { clearMovieHistory } from "@/lib/storage"
 import { triggerHaptic } from "@/lib/haptics"
 import { usePwaInstall } from "@/components/pwa-install-provider"
 
@@ -39,6 +39,7 @@ const ClearHistoryDialog = dynamic(
 
 interface GameSetupProps {
   onStartGame: (config: GameConfig) => void
+  completedCount?: number
   onHistoryCleared?: () => void
   resumableSession?: ActiveGameSession | null
   onResumeSession?: () => void
@@ -85,6 +86,7 @@ const TIME_OPTIONS = [
 
 export function GameSetup({
   onStartGame,
+  completedCount = 0,
   onHistoryCleared,
   resumableSession,
   onResumeSession,
@@ -97,19 +99,21 @@ export function GameSetup({
   const [maxSkips, setMaxSkips] = useState<number | null>(null)
   const [selectedCategories, setSelectedCategories] = useState<MovieCategory[]>(["bollywood"])
   const [gameMode, setGameMode] = useState<"individual" | "team">("team")
-  // Start at 0 and read localStorage after mount, so the server and first client render match.
-  const [completedCount, setCompletedCount] = useState(0)
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false)
   const [clearDialogMounted, setClearDialogMounted] = useState(false)
 
   useEffect(() => {
-    setCompletedCount(getCompletedMovies().length)
     const params = new URLSearchParams(window.location.search)
     const requestedCategory = params.get("category")
     if (requestedCategory && VALID_CATEGORIES.has(requestedCategory)) {
       setSelectedCategories([requestedCategory as MovieCategory])
     }
   }, [])
+
+  const sessionSummary = useMemo(
+    () => (resumableSession ? summarizeSession(resumableSession) : ""),
+    [resumableSession],
+  )
 
   const handleCategoryToggle = (category: MovieCategory) => {
     triggerHaptic("light")
@@ -126,7 +130,6 @@ export function GameSetup({
 
   const handleClearHistory = () => {
     clearMovieHistory()
-    setCompletedCount(0)
     setIsClearDialogOpen(false)
     onHistoryCleared?.()
   }
@@ -512,6 +515,7 @@ export function GameSetup({
                   {idx > 0 && <span aria-hidden="true">·</span>}
                   <Link
                     href={`/movies/${page.slug}`}
+                    prefetch={false}
                     className="font-medium text-primary-soft hover:text-primary hover:underline transition-colors"
                   >
                     {page.shortLabel}
@@ -553,7 +557,7 @@ export function GameSetup({
           <div className="rounded-2xl bg-card/95 backdrop-blur-md border border-primary/40 p-3.5 sm:p-4 shadow-2xl shadow-[#3b2a1e]/18 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <p className="text-sm font-semibold text-foreground">Game in progress</p>
-              <p className="text-xs text-muted-foreground break-words">{summarizeSession(resumableSession)}</p>
+              <p className="text-xs text-muted-foreground break-words">{sessionSummary}</p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
               <Button
