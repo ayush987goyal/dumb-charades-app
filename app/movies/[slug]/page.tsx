@@ -106,7 +106,7 @@ export default async function MovieCategoryPage({
       <div className="mx-auto w-full max-w-4xl space-y-6">
         <div className="flex items-center justify-between gap-3">
           <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
-            <Link href="/">
+            <Link href="/" prefetch={false}>
               <ArrowLeft className="h-4 w-4" />
               Back to Game
             </Link>
@@ -117,7 +117,7 @@ export default async function MovieCategoryPage({
             size="sm"
             className="gap-1.5 rounded-lg border-border/80 bg-transparent text-muted-foreground hover:text-foreground"
           >
-            <Link href={`/?category=${page.category}`}>
+            <Link href={`/?category=${page.category}`} prefetch={false}>
               <Play className="h-3.5 w-3.5" />
               Play {page.shortLabel}
             </Link>
@@ -143,7 +143,7 @@ export default async function MovieCategoryPage({
                 size="lg"
                 className="w-full sm:w-auto h-auto min-h-11 py-3 px-5 whitespace-normal text-center gap-2 rounded-xl font-semibold shadow-lg shadow-primary/15"
               >
-                <Link href={`/?category=${page.category}`}>
+                <Link href={`/?category=${page.category}`} prefetch={false}>
                   <Play className="h-4 w-4 flex-shrink-0" />
                   <span>Play {page.shortLabel} with Timer</span>
                 </Link>
@@ -181,7 +181,7 @@ export default async function MovieCategoryPage({
                     size="sm"
                     className="rounded-full border-border/80 bg-transparent text-muted-foreground hover:text-foreground"
                   >
-                    <Link href={`/movies/${other.slug}`}>
+                    <Link href={`/movies/${other.slug}`} prefetch={false}>
                       {other.shortLabel} ({MOVIES_BY_CATEGORY[other.category].length})
                     </Link>
                   </Button>
