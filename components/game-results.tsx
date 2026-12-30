@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import {
@@ -70,7 +70,16 @@ export function GameResults({
   const { canInstall, isPrompting, resultsDismissed, triggerInstall, dismissResultsPrompt } = usePwaInstall()
   const [isRecapOpen, setIsRecapOpen] = useState(false)
   const [shareStatus, setShareStatus] = useState<"idle" | "copied" | "shared">("idle")
+  const shareResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const accuracy = total > 0 ? Math.round((score / total) * 100) : 0
+
+  useEffect(() => {
+    return () => {
+      if (shareResetTimeoutRef.current !== null) {
+        clearTimeout(shareResetTimeoutRef.current)
+      }
+    }
+  }, [])
 
   const handleShare = async () => {
     triggerHaptic("light")
@@ -86,7 +95,13 @@ export function GameResults({
     const outcome = await shareOrCopyText(shareText)
     if (outcome === "copied" || outcome === "shared") {
       setShareStatus(outcome)
-      setTimeout(() => setShareStatus("idle"), 2500)
+      if (shareResetTimeoutRef.current !== null) {
+        clearTimeout(shareResetTimeoutRef.current)
+      }
+      shareResetTimeoutRef.current = setTimeout(() => {
+        shareResetTimeoutRef.current = null
+        setShareStatus("idle")
+      }, 2500)
     }
   }
 
