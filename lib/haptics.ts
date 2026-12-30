@@ -14,6 +14,19 @@ declare global {
   }
 }
 
+export interface TriggerHapticOptions {
+  /**
+   * Whether the haptic was triggered directly by a user gesture.
+   * iOS Safari only activates the Taptic Engine for `<input type="checkbox" switch>`
+   * inside user activation; non-gesture timer ticks skip the DOM click to avoid
+   * stealing focus and causing unnecessary style/event work.
+   * @default true
+   */
+  userGesture?: boolean
+}
+
+const MAX_HAPTICS_LOG_ENTRIES = 200
+
 const HAPTIC_PATTERNS: Record<HapticPatternType, number | number[]> = {
   light: 15,
   start: 40,
@@ -25,6 +38,32 @@ const HAPTIC_PATTERNS: Record<HapticPatternType, number | number[]> = {
 
 let iosSwitchInput: HTMLInputElement | null = null
 let iosSwitchLabel: HTMLLabelElement | null = null
+
+let cachedIOSUA: string | undefined
+let cachedIOSPlatform: string | undefined
+let cachedIOSMaxTouchPoints: number | undefined
+let cachedIsIOS = false
+
+function isIOSSafariOrWebKit(): boolean {
+  if (typeof navigator === "undefined") return false
+  const ua = navigator.userAgent ?? ""
+  const platform = navigator.platform ?? ""
+  const maxTouchPoints = navigator.maxTouchPoints ?? 0
+
+  if (
+    ua === cachedIOSUA &&
+    platform === cachedIOSPlatform &&
+    maxTouchPoints === cachedIOSMaxTouchPoints
+  ) {
+    return cachedIsIOS
+  }
+
+  cachedIOSUA = ua
+  cachedIOSPlatform = platform
+  cachedIOSMaxTouchPoints = maxTouchPoints
+  cachedIsIOS = /iPad|iPhone|iPod/.test(ua) || (platform === "MacIntel" && maxTouchPoints > 1)
+  return cachedIsIOS
+}
 
 function ensureIOSHapticSwitch(): { input: HTMLInputElement; label: HTMLLabelElement } | null {
   if (typeof document === "undefined") return null
@@ -79,9 +118,10 @@ function ensureIOSHapticSwitch(): { input: HTMLInputElement; label: HTMLLabelEle
   return { input, label }
 }
 
-export function triggerHaptic(type: HapticPatternType): void {
+export function triggerHaptic(type: HapticPatternType, options?: TriggerHapticOptions): void {
   if (typeof window === "undefined") return
 
+  const userGesture = options?.userGesture ?? true
   const pattern = HAPTIC_PATTERNS[type]
   let vibrateSupported = false
   let iosSwitchToggled = false
@@ -95,20 +135,29 @@ export function triggerHaptic(type: HapticPatternType): void {
   }
 
   // Trigger iOS 17.4+ / 18+ Safari Taptic Engine via hidden <input type="checkbox" switch>
-  try {
-    const switchEls = ensureIOSHapticSwitch()
-    if (switchEls) {
-      const previouslyFocused = document.activeElement as HTMLElement | null
-      switchEls.label.click()
-      // The label click focuses the aria-hidden input; hand focus back so it never holds focus.
-      if (document.activeElement === switchEls.input) {
-        switchEls.input.blur()
-        previouslyFocused?.focus?.({ preventScroll: true })
+  // Only run on iOS/iPadOS WebKit when Vibration API didn't handle it and inside a user gesture.
+  if (!vibrateSupported && userGesture && isIOSSafariOrWebKit()) {
+    try {
+      const switchEls = ensureIOSHapticSwitch()
+      if (switchEls) {
+        const previouslyFocused = document.activeElement as HTMLElement | null
+        switchEls.label.click()
+        // The label click focuses the aria-hidden input; hand focus back so it never holds focus.
+        if (document.activeElement === switchEls.input) {
+          switchEls.input.blur()
+          previouslyFocused?.focus?.({ preventScroll: true })
+        }
+        iosSwitchToggled = true
       }
-      iosSwitchToggled = true
+    } catch {
+      // Ignore DOM errors
     }
-  } catch {
-    // Ignore DOM errors
+  }
+
+  const isProduction = process.env.NODE_ENV === "production"
+  const hasOptInLog = Array.isArray(window.__charadesHapticsLog)
+  if (isProduction && !hasOptInLog) {
+    return
   }
 
   const entry: HapticLogEntry = {
@@ -119,10 +168,12 @@ export function triggerHaptic(type: HapticPatternType): void {
     iosSwitchToggled,
   }
 
-  if (!window.__charadesHapticsLog) {
-    window.__charadesHapticsLog = []
+  const log = hasOptInLog ? window.__charadesHapticsLog! : (window.__charadesHapticsLog = [])
+  if (log.length >= MAX_HAPTICS_LOG_ENTRIES) {
+    log.splice(0, log.length - MAX_HAPTICS_LOG_ENTRIES + 1)
   }
-  window.__charadesHapticsLog.push(entry)
+  log.push(entry)
+
   try {
     const CustomEventCtor = window.CustomEvent || CustomEvent
     window.dispatchEvent(new CustomEventCtor("charades:haptic", { detail: entry }))
