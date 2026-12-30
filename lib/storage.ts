@@ -1,4 +1,4 @@
-import { MOVIES_BY_CATEGORY, type MovieCategory } from "./movies"
+import { VALID_CATEGORIES, type MovieCategory } from "./movies/categories"
 import type { ActiveGameSession, ActiveTurnSnapshot, TurnRecord } from "./types"
 
 const MOVIES_HISTORY_KEY = "charades_completed_movies"
@@ -7,7 +7,6 @@ const ACTIVE_TURN_KEY = "charades_active_turn_v2"
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000 // Expire abandoned sessions after 12 hours
 const QUOTA_BACKOFF_MS = 10_000
 
-const VALID_CATEGORIES = new Set<string>(Object.keys(MOVIES_BY_CATEGORY))
 const VALID_SCREENS = new Set<string>(["playerEntry", "playing", "results"])
 
 interface QuotaGuard {

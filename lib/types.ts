@@ -1,4 +1,4 @@
-import type { MovieCategory } from "./movies"
+import type { MovieCategory } from "./movies/categories"
 
 export type TeamId = "A" | "B"
 

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SkipForward, UserPlus } from "lucide-react"
 import type { GameConfig, RosterPlayer, TeamId } from "@/lib/types"
-import { CATEGORY_LABELS } from "@/lib/movies"
+import { CATEGORY_LABELS } from "@/lib/movies/categories"
 import { triggerHaptic } from "@/lib/haptics"
 import { primeGameSounds } from "@/lib/sound"
 

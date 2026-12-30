@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og"
-import { TOTAL_MOVIE_COUNT } from "@/lib/movies"
+import { getTotalMovieCount } from "@/lib/movies"
 import { SITE_URL } from "@/lib/site"
 
 export const alt = "Dumb Charades Movie Generator — Bollywood, Hollywood, South Indian & World Cinema"
@@ -10,7 +10,7 @@ export const size = {
 export const contentType = "image/png"
 
 export default function OpenGraphImage() {
-  const roundedCount = `${Math.floor(TOTAL_MOVIE_COUNT / 100) * 100}+ Curated Movies`
+  const roundedCount = `${Math.floor(getTotalMovieCount() / 100) * 100}+ Curated Movies`
   const displayHost = SITE_URL.replace(/^https?:\/\//, "")
 
   return new ImageResponse(
