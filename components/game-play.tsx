@@ -132,7 +132,7 @@ export function GamePlay({
 
       if (remaining > 0 && remaining <= 10 && lastWarningSecondRef.current !== remaining) {
         lastWarningSecondRef.current = remaining
-        triggerHaptic("warning")
+        triggerHaptic("warning", { userGesture: false })
         if (remaining === 10 && !warningPlayedRef.current) {
           playWarningRef.current()
           warningPlayedRef.current = true
@@ -174,7 +174,7 @@ export function GamePlay({
         return
       }
 
-      triggerHaptic("finish")
+      triggerHaptic("finish", { userGesture: false })
       playFinish()
 
       setTimeout(() => {
