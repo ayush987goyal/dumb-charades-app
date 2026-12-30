@@ -1,18 +1,14 @@
 "use client"
 
 import type React from "react"
-import { createContext, useCallback, useContext, useEffect, useState } from "react"
-import { PlusSquare, Share } from "lucide-react"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import dynamic from "next/dynamic"
 import { triggerHaptic } from "@/lib/haptics"
+
+const IosInstallDialog = dynamic(
+  () => import("@/components/ios-install-dialog").then((m) => m.IosInstallDialog),
+  { ssr: false },
+)
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[]
@@ -44,11 +40,11 @@ const PwaInstallContext = createContext<PwaInstallContextValue>({
   dismissResultsPrompt: () => {},
 })
 
-function detectStandalone(): boolean {
+function detectStandalone(standaloneQuery: MediaQueryList): boolean {
   if (typeof window === "undefined") return false
   const nav = window.navigator as Navigator & { standalone?: boolean }
   return (
-    window.matchMedia("(display-mode: standalone)").matches ||
+    standaloneQuery.matches ||
     window.matchMedia("(display-mode: fullscreen)").matches ||
     nav.standalone === true ||
     document.referrer.startsWith("android-app://")
@@ -70,11 +66,12 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
   const [isInstalled, setIsInstalled] = useState(true)
   const [isPrompting, setIsPrompting] = useState(false)
   const [iosGuideOpen, setIosGuideOpen] = useState(false)
+  const [iosGuideMounted, setIosGuideMounted] = useState(false)
   const [resultsDismissed, setResultsDismissed] = useState(true)
 
   useEffect(() => {
-    const standalone = detectStandalone()
-    setIsInstalled(standalone)
+    const standaloneQuery = window.matchMedia("(display-mode: standalone)")
+    setIsInstalled(detectStandalone(standaloneQuery))
     setIsIOS(detectIOS())
 
     try {
@@ -101,7 +98,6 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
       setIosGuideOpen(false)
     }
 
-    const mediaQuery = window.matchMedia("(display-mode: standalone)")
     const handleDisplayModeChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
         setIsInstalled(true)
@@ -111,12 +107,12 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt)
     window.addEventListener("appinstalled", handleAppInstalled)
-    mediaQuery.addEventListener?.("change", handleDisplayModeChange)
+    standaloneQuery.addEventListener?.("change", handleDisplayModeChange)
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt)
       window.removeEventListener("appinstalled", handleAppInstalled)
-      mediaQuery.removeEventListener?.("change", handleDisplayModeChange)
+      standaloneQuery.removeEventListener?.("change", handleDisplayModeChange)
     }
   }, [])
 
@@ -144,6 +140,7 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     }
 
     if (isIOS) {
+      setIosGuideMounted(true)
       setIosGuideOpen(true)
     }
   }, [deferredPrompt, isIOS])
@@ -158,63 +155,22 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     }
   }, [])
 
+  const contextValue = useMemo(
+    () => ({
+      canInstall,
+      isPrompting,
+      resultsDismissed,
+      triggerInstall,
+      dismissResultsPrompt,
+    }),
+    [canInstall, isPrompting, resultsDismissed, triggerInstall, dismissResultsPrompt],
+  )
+
   return (
-    <PwaInstallContext.Provider
-      value={{
-        canInstall,
-        isPrompting,
-        resultsDismissed,
-        triggerInstall,
-        dismissResultsPrompt,
-      }}
-    >
+    <PwaInstallContext.Provider value={contextValue}>
       {children}
 
-      <AlertDialog open={iosGuideOpen} onOpenChange={setIosGuideOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Install Dumb Charades</AlertDialogTitle>
-            <AlertDialogDescription>
-              Add to your Home Screen to play fullscreen and offline anytime.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <ol className="rounded-xl border border-border/80 bg-surface-2 divide-y divide-border/60 text-sm text-foreground">
-            <li className="flex items-center gap-3 px-4 py-3">
-              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary font-mono text-xs font-semibold">
-                1
-              </span>
-              <span className="leading-snug">
-                Tap the{" "}
-                <span className="inline-flex items-center gap-1 font-semibold text-foreground align-baseline">
-                  <Share className="inline h-3.5 w-3.5 text-primary" />
-                  Share
-                </span>{" "}
-                icon in your browser toolbar.
-              </span>
-            </li>
-            <li className="flex items-center gap-3 px-4 py-3">
-              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary font-mono text-xs font-semibold">
-                2
-              </span>
-              <span className="leading-snug">
-                Scroll down and tap{" "}
-                <span className="inline-flex items-center gap-1 font-semibold text-foreground align-baseline">
-                  <PlusSquare className="inline h-3.5 w-3.5 text-primary" />
-                  Add to Home Screen
-                </span>
-                , then tap <strong className="font-semibold">Add</strong>.
-              </span>
-            </li>
-          </ol>
-
-          <AlertDialogFooter>
-            <AlertDialogAction onClick={() => setIosGuideOpen(false)} className="w-full sm:w-auto">
-              Got it
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {iosGuideMounted && <IosInstallDialog open={iosGuideOpen} onOpenChange={setIosGuideOpen} />}
     </PwaInstallContext.Provider>
   )
 }

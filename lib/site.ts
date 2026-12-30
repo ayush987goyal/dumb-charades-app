@@ -1,4 +1,4 @@
-import type { MovieCategory } from "./movies"
+import type { MovieCategory } from "./movies/categories"
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://playdumbcharades.vercel.app").replace(/\/$/, "")
 

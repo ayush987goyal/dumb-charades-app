@@ -1,20 +1,8 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
-import { PlayerNameInput } from "@/components/player-name-input"
+import dynamic from "next/dynamic"
 import { GameSetup } from "@/components/game-setup"
-import { GamePlay } from "@/components/game-play"
-import { GameResults } from "@/components/game-results"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import {
   getCompletedMovies,
   addCompletedMovies,
@@ -43,6 +31,41 @@ import type {
   TurnRecord,
 } from "@/lib/types"
 
+function ScreenFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <p className="text-base text-muted-foreground">Loading...</p>
+    </div>
+  )
+}
+
+const PlayerNameInput = dynamic(
+  () => import("@/components/player-name-input").then((m) => m.PlayerNameInput),
+  { ssr: false, loading: () => <ScreenFallback /> },
+)
+const GamePlay = dynamic(
+  () => import("@/components/game-play").then((m) => m.GamePlay),
+  { ssr: false, loading: () => <ScreenFallback /> },
+)
+const GameResults = dynamic(
+  () => import("@/components/game-results").then((m) => m.GameResults),
+  { ssr: false, loading: () => <ScreenFallback /> },
+)
+const GameConfirmDialogs = dynamic(
+  () => import("@/components/game-confirm-dialogs").then((m) => m.GameConfirmDialogs),
+  { ssr: false },
+)
+
+const preloadPlayerNameInput = () => {
+  void import("@/components/player-name-input")
+}
+const preloadGamePlay = () => {
+  void import("@/components/game-play")
+}
+const preloadGameResults = () => {
+  void import("@/components/game-results")
+}
+
 export default function Home() {
   const [screen, setScreen] = useState<GameScreen>("setup")
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null)
@@ -61,6 +84,7 @@ export default function Home() {
   const [queueIndex, setQueueIndex] = useState<number>(0)
   const [isNewGameDialogOpen, setIsNewGameDialogOpen] = useState(false)
   const [isPlayAgainDialogOpen, setIsPlayAgainDialogOpen] = useState(false)
+  const [confirmDialogsMounted, setConfirmDialogsMounted] = useState(false)
   const [isHydrated, setIsHydrated] = useState(false)
   const restoredTurnRef = useRef<ActiveTurnSnapshot | null>(null)
 
@@ -75,6 +99,15 @@ export default function Home() {
 
     setIsHydrated(true)
   }, [])
+
+  // Preload the next screen's chunk after leaving Setup so transitions feel instant even on slow networks.
+  useEffect(() => {
+    if (screen === "playerEntry") {
+      preloadGamePlay()
+    } else if (screen === "playing") {
+      preloadGameResults()
+    }
+  }, [screen])
 
   // Persist active session once gameplay has started (or turns exist) so refreshes offer 1-tap Resume on Setup.
   useEffect(() => {
@@ -129,6 +162,21 @@ export default function Home() {
   const isRoundComplete = !isDiscoveryRound && queueIndex + 1 >= roundQueue.length
   const nextScheduledPlayer =
     !isDiscoveryRound && !isRoundComplete ? (roundQueue[queueIndex + 1] ?? null) : null
+
+  const handlePreloadNext = useCallback(() => {
+    preloadPlayerNameInput()
+  }, [])
+
+  const handlePreloadResume = useCallback(() => {
+    if (!resumableSession) return
+    if (resumableSession.screen === "playerEntry") {
+      preloadPlayerNameInput()
+    } else if (resumableSession.screen === "playing") {
+      preloadGamePlay()
+    } else if (resumableSession.screen === "results") {
+      preloadGameResults()
+    }
+  }, [resumableSession])
 
   const handleStartGame = (config: GameConfig) => {
     clearActiveSession()
@@ -403,9 +451,19 @@ export default function Home() {
     setScreen("setup")
   }
 
+  const openNewGameDialog = () => {
+    setConfirmDialogsMounted(true)
+    setIsNewGameDialogOpen(true)
+  }
+
+  const openPlayAgainDialog = () => {
+    setConfirmDialogsMounted(true)
+    setIsPlayAgainDialogOpen(true)
+  }
+
   const handleRequestEndGame = () => {
     if (turns.length > 0) {
-      setIsNewGameDialogOpen(true)
+      openNewGameDialog()
     } else {
       resetToSetup()
     }
@@ -420,6 +478,8 @@ export default function Home() {
           resumableSession={resumableSession}
           onResumeSession={handleResumeSession}
           onDiscardSession={handleDiscardSession}
+          onPreloadNext={handlePreloadNext}
+          onPreloadResume={handlePreloadResume}
         />
       )}
       {screen === "playerEntry" && gameConfig && (
@@ -468,40 +528,22 @@ export default function Home() {
           onToggleMovie={handleToggleRoundMovie}
           onNextPlayer={handleNextPlayer}
           onStartNextRound={handleStartNextRound}
-          onPlayAgainSamePlayers={() => setIsPlayAgainDialogOpen(true)}
-          onNewGame={() => setIsNewGameDialogOpen(true)}
+          onPlayAgainSamePlayers={openPlayAgainDialog}
+          onNewGame={openNewGameDialog}
         />
       )}
 
-      <AlertDialog open={isNewGameDialogOpen} onOpenChange={setIsNewGameDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Start a new game?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will reset all current scores and return to game setup.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={resetToSetup}>Start New Game</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={isPlayAgainDialogOpen} onOpenChange={setIsPlayAgainDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Play again with the same players?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will reset all scores to 0 and start a fresh Round 1 with the same {roster.length} players.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmPlayAgainSamePlayers}>Play Again</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirmDialogsMounted && (
+        <GameConfirmDialogs
+          isNewGameDialogOpen={isNewGameDialogOpen}
+          onNewGameOpenChange={setIsNewGameDialogOpen}
+          onConfirmNewGame={resetToSetup}
+          isPlayAgainDialogOpen={isPlayAgainDialogOpen}
+          onPlayAgainOpenChange={setIsPlayAgainDialogOpen}
+          onConfirmPlayAgain={confirmPlayAgainSamePlayers}
+          rosterCount={roster.length}
+        />
+      )}
     </main>
   )
 }

@@ -1,11 +1,10 @@
-import { MOVIES_BY_CATEGORY, type MovieCategory } from "./movies"
+import { VALID_CATEGORIES, type MovieCategory } from "./movies/categories"
 import type { ActiveGameSession } from "./types"
 
 const MOVIES_HISTORY_KEY = "charades_completed_movies"
 const ACTIVE_SESSION_KEY = "charades_active_session_v2"
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000 // Expire abandoned sessions after 12 hours
 
-const VALID_CATEGORIES = new Set<string>(Object.keys(MOVIES_BY_CATEGORY))
 const VALID_SCREENS = new Set<string>(["playerEntry", "playing", "results"])
 
 export function getCompletedMovies(): string[] {

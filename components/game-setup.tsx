@@ -1,20 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 import {
   Trash2,
   ChevronDown,
@@ -29,13 +19,23 @@ import {
   History,
   Download,
 } from "lucide-react"
-import { type MovieCategory, CATEGORY_LABELS, MOVIES_BY_CATEGORY } from "@/lib/movies"
-import { MOVIE_CATEGORY_PAGES } from "@/lib/site"
+import {
+  type MovieCategory,
+  MOVIE_CATEGORIES,
+  MOVIE_CATEGORY_LINKS,
+  CATEGORY_LABELS,
+  VALID_CATEGORIES,
+} from "@/lib/movies/categories"
 import type { ActiveGameSession, GameConfig } from "@/lib/types"
 import { getTeamScores } from "@/lib/rounds"
 import { clearMovieHistory, getCompletedMovies } from "@/lib/storage"
 import { triggerHaptic } from "@/lib/haptics"
 import { usePwaInstall } from "@/components/pwa-install-provider"
+
+const ClearHistoryDialog = dynamic(
+  () => import("@/components/clear-history-dialog").then((m) => m.ClearHistoryDialog),
+  { ssr: false },
+)
 
 interface GameSetupProps {
   onStartGame: (config: GameConfig) => void
@@ -43,6 +43,8 @@ interface GameSetupProps {
   resumableSession?: ActiveGameSession | null
   onResumeSession?: () => void
   onDiscardSession?: () => void
+  onPreloadNext?: () => void
+  onPreloadResume?: () => void
 }
 
 function summarizeSession(session: ActiveGameSession): string {
@@ -87,6 +89,8 @@ export function GameSetup({
   resumableSession,
   onResumeSession,
   onDiscardSession,
+  onPreloadNext,
+  onPreloadResume,
 }: GameSetupProps) {
   const { canInstall, isPrompting, triggerInstall } = usePwaInstall()
   const [timePerRound, setTimePerRound] = useState(120)
@@ -95,12 +99,14 @@ export function GameSetup({
   const [gameMode, setGameMode] = useState<"individual" | "team">("team")
   // Start at 0 and read localStorage after mount, so the server and first client render match.
   const [completedCount, setCompletedCount] = useState(0)
+  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false)
+  const [clearDialogMounted, setClearDialogMounted] = useState(false)
 
   useEffect(() => {
     setCompletedCount(getCompletedMovies().length)
     const params = new URLSearchParams(window.location.search)
     const requestedCategory = params.get("category")
-    if (requestedCategory && Object.prototype.hasOwnProperty.call(MOVIES_BY_CATEGORY, requestedCategory)) {
+    if (requestedCategory && VALID_CATEGORIES.has(requestedCategory)) {
       setSelectedCategories([requestedCategory as MovieCategory])
     }
   }, [])
@@ -121,13 +127,18 @@ export function GameSetup({
   const handleClearHistory = () => {
     clearMovieHistory()
     setCompletedCount(0)
+    setIsClearDialogOpen(false)
     onHistoryCleared?.()
   }
 
-  const categories: MovieCategory[] = ["bollywood", "hollywood", "southindian", "world"]
+  const hasResumableBanner = Boolean(resumableSession && onResumeSession && onDiscardSession)
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 py-8 sm:py-12">
+    <div
+      className={`min-h-screen flex items-start justify-center p-4 py-8 sm:py-12 ${
+        hasResumableBanner ? "pb-32 sm:pb-28" : ""
+      }`}
+    >
       <Card className="w-full max-w-xl border border-border bg-card shadow-xl shadow-[#3b2a1e]/8 rounded-2xl">
         <CardHeader className="text-center space-y-2.5 px-6 pt-8 pb-5 sm:px-8 sm:pt-10 sm:pb-6">
           <h1 className="font-display text-4xl sm:text-[2.75rem] font-bold tracking-tight leading-none text-balance">
@@ -140,42 +151,6 @@ export function GameSetup({
         </CardHeader>
 
         <CardContent className="space-y-6 px-6 pb-8 sm:px-8 sm:pb-9">
-          {/* Resume previous game banner */}
-          {resumableSession && onResumeSession && onDiscardSession && (
-            <div className="rounded-xl bg-primary/8 border border-primary/35 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-0.5 min-w-0">
-                <p className="text-sm font-semibold text-foreground">Game in progress</p>
-                <p className="text-xs text-muted-foreground break-words">{summarizeSession(resumableSession)}</p>
-              </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    triggerHaptic("start")
-                    onResumeSession()
-                  }}
-                  className="gap-1.5 rounded-lg"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  Resume
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    triggerHaptic("light")
-                    onDiscardSession()
-                  }}
-                  aria-label="Discard saved game"
-                  className="gap-1 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Discard
-                </Button>
-              </div>
-            </div>
-          )}
-
           {/* Game Mode — Unified Segmented Pill */}
           <div className="space-y-2.5">
             <div
@@ -191,7 +166,7 @@ export function GameSetup({
                   triggerHaptic("light")
                   setGameMode("team")
                 }}
-                className={`rounded-full py-2.5 text-sm font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+                className={`rounded-full py-2.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
                   gameMode === "team"
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -207,7 +182,7 @@ export function GameSetup({
                   triggerHaptic("light")
                   setGameMode("individual")
                 }}
-                className={`rounded-full py-2.5 text-sm font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+                className={`rounded-full py-2.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
                   gameMode === "individual"
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -345,7 +320,7 @@ export function GameSetup({
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {categories.map((category) => {
+              {MOVIE_CATEGORIES.map((category) => {
                 const isChecked = selectedCategories.includes(category)
                 return (
                   <button
@@ -366,55 +341,14 @@ export function GameSetup({
             </div>
           </div>
 
-          {/* Movie History */}
-          {completedCount > 0 && (
-            <div className="pt-5 border-t border-border/60 flex items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
-                  Movie History
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {completedCount} {completedCount === 1 ? "movie" : "movies"} completed across all games
-                </p>
-              </div>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 h-9 rounded-lg border-border/80 bg-transparent text-muted-foreground hover:text-foreground"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Clear History
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Clear movie history?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Previously guessed movies will be able to appear again in future rounds.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={handleClearHistory}
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    >
-                      Clear History
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </div>
-          )}
-
           {/* Primary CTA */}
           <div className="pt-1">
             <Button
               size="lg"
               className="w-full h-12 sm:h-13 rounded-xl text-base font-semibold shadow-lg shadow-primary/15 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100"
               onClick={handleStart}
+              onPointerEnter={onPreloadNext}
+              onFocus={onPreloadNext}
               disabled={selectedCategories.length === 0}
             >
               Continue to Player Entry
@@ -507,6 +441,33 @@ export function GameSetup({
             </div>
           </details>
 
+          {/* Movie History — rendered below the fold after How to Play so post-hydration reveal causes zero CLS */}
+          {completedCount > 0 && (
+            <div className="pt-5 border-t border-border/60 flex items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+                  Movie History
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {completedCount} {completedCount === 1 ? "movie" : "movies"} completed across all games
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setClearDialogMounted(true)
+                  setIsClearDialogOpen(true)
+                }}
+                className="gap-1.5 h-9 rounded-lg border-border/80 bg-transparent text-muted-foreground hover:text-foreground"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear History
+              </Button>
+            </div>
+          )}
+
           {/* Quiet PWA Install Row — shown only when installable and not already in standalone mode */}
           {canInstall && (
             <div className="pt-5 border-t border-border/60">
@@ -546,7 +507,7 @@ export function GameSetup({
               className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
             >
               <span>Browse lists:</span>
-              {MOVIE_CATEGORY_PAGES.map((page, idx) => (
+              {MOVIE_CATEGORY_LINKS.map((page, idx) => (
                 <span key={page.slug} className="inline-flex items-center gap-2">
                   {idx > 0 && <span aria-hidden="true">·</span>}
                   <Link
@@ -581,6 +542,58 @@ export function GameSetup({
           </div>
         </CardContent>
       </Card>
+
+      {/* Fixed bottom-anchored Resume bar: 1-tap visible above the fold with zero layout shift */}
+      {resumableSession && onResumeSession && onDiscardSession && (
+        <div
+          role="region"
+          aria-label="Resume saved game"
+          className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-xl"
+        >
+          <div className="rounded-2xl bg-card/95 backdrop-blur-md border border-primary/40 p-3.5 sm:p-4 shadow-2xl shadow-[#3b2a1e]/18 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-sm font-semibold text-foreground">Game in progress</p>
+              <p className="text-xs text-muted-foreground break-words">{summarizeSession(resumableSession)}</p>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Button
+                size="sm"
+                onClick={() => {
+                  triggerHaptic("start")
+                  onResumeSession()
+                }}
+                onPointerEnter={onPreloadResume}
+                onFocus={onPreloadResume}
+                className="gap-1.5 rounded-lg"
+              >
+                <Play className="h-3.5 w-3.5" />
+                Resume
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  triggerHaptic("light")
+                  onDiscardSession()
+                }}
+                aria-label="Discard saved game"
+                className="gap-1 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+                Discard
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {clearDialogMounted && (
+        <ClearHistoryDialog
+          open={isClearDialogOpen}
+          onOpenChange={setIsClearDialogOpen}
+          onConfirm={handleClearHistory}
+        />
+      )}
     </div>
   )
 }

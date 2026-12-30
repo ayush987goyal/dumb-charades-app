@@ -1,5 +1,5 @@
 import type { PlayerStanding, TeamId } from "./types"
-import { TOTAL_MOVIE_COUNT } from "./movies"
+import { getTotalMovieCount } from "./movies"
 import { SITE_URL } from "./site"
 
 export interface ShareScoreboardInput {
@@ -26,7 +26,7 @@ export function buildShareText({
   accuracy,
   siteUrl = SITE_URL,
 }: ShareScoreboardInput): string {
-  const movieLabel = `${Math.floor(TOTAL_MOVIE_COUNT / 100) * 100}+`
+  const movieLabel = `${Math.floor(getTotalMovieCount() / 100) * 100}+`
   const footer = `Play free (${movieLabel} movies): ${siteUrl}`
 
   if (standings.length <= 1) {
