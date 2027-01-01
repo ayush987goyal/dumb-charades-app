@@ -1,6 +1,6 @@
 import type { MovieCategory } from "./movies/categories"
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://playdumbcharades.vercel.app").replace(/\/$/, "")
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://charades.playboxapps.com").replace(/\/$/, "")
 
 export interface MovieCategoryPageConfig {
   slug: string
